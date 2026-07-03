@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { Field, Input, Panel } from '@lfve/ui';
+import { useEditor } from '../store.js';
+
+export function Inspector() {
+  const timeline = useEditor((s) => s.timeline);
+  const selection = useEditor((s) => s.selection);
+  const applyCommand = useEditor((s) => s.applyCommand);
+
+  const clip = timeline.clips.find((c) => c.id === selection[0]);
+  const [text, setText] = useState(clip?.text ?? '');
+
+  useEffect(() => {
+    setText(clip?.text ?? '');
+  }, [clip?.id, clip?.text]);
+
+  if (!clip) {
+    return (
+      <Panel title="Inspector">
+        <div className="inspector__empty">Select a clip to edit its properties</div>
+      </Panel>
+    );
+  }
+
+  function patchClip(patch: Partial<typeof clip>) {
+    const id = clip!.id;
+    applyCommand('Edit clip', (t) => ({
+      ...t,
+      clips: t.clips.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  }
+
+  function numField(
+    label: string,
+    value: number,
+    onCommit: (v: number) => void,
+    min = 0,
+  ) {
+    return (
+      <Field label={label}>
+        <Input
+          type="number"
+          min={min}
+          defaultValue={value}
+          key={`${clip!.id}-${label}-${value}`}
+          onBlur={(e) => {
+            const v = Math.max(min, Math.round(Number(e.target.value)));
+            if (Number.isFinite(v) && v !== value) onCommit(v);
+          }}
+        />
+      </Field>
+    );
+  }
+
+  return (
+    <Panel title="Inspector">
+      <div className="inspector">
+        {numField('Start (ms)', clip.startMs, (v) => patchClip({ startMs: v }))}
+        {numField('Duration (ms)', clip.durationMs, (v) => patchClip({ durationMs: Math.max(50, v) }), 50)}
+        {clip.assetId && numField('Source offset (ms)', clip.inMs, (v) => patchClip({ inMs: v }))}
+        {clip.assetId === null && (
+          <Field label="Subtitle text">
+            <textarea
+              className="ui-input inspector__textarea"
+              value={text}
+              rows={4}
+              onChange={(e) => setText(e.target.value)}
+              onBlur={() => {
+                if (text !== clip.text) patchClip({ text });
+              }}
+            />
+          </Field>
+        )}
+      </div>
+    </Panel>
+  );
+}
