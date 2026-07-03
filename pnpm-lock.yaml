@@ -82,7 +82,11 @@ importers:
 
   packages/ui: {}
 
-  packages/video: {}
+  packages/video:
+    dependencies:
+      '@lfve/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

@@ -11,5 +11,8 @@
   },
   "scripts": {
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@lfve/core": "workspace:*"
   }
 }
