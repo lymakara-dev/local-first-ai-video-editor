@@ -16,6 +16,12 @@ const ScenesBody = z.object({
   minSceneMs: z.number().int().positive().optional(),
 });
 
+const HighlightsBody = z.object({
+  assetId: z.string(),
+  windowMs: z.number().int().positive().optional(),
+  topN: z.number().int().positive().max(50).optional(),
+});
+
 @ApiTags('analysis')
 @Controller()
 export class AnalysisController {
@@ -38,6 +44,16 @@ export class AnalysisController {
     @Body(new ZodPipe(ScenesBody)) body: z.infer<typeof ScenesBody>,
   ) {
     const job = this.jobs.startScenes(projectId, body);
+    return { jobId: job.id };
+  }
+
+  @Post('projects/:id/analyze/highlights')
+  @ApiOperation({ summary: 'Score highlight regions from loudness, cuts and speech density' })
+  highlights(
+    @Param('id') projectId: string,
+    @Body(new ZodPipe(HighlightsBody)) body: z.infer<typeof HighlightsBody>,
+  ) {
+    const job = this.jobs.startHighlights(projectId, body);
     return { jobId: job.id };
   }
 }

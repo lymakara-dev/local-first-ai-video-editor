@@ -92,6 +92,15 @@ export const startScenesAnalysis = (
     method: 'POST',
     body: JSON.stringify({ assetId, ...opts }),
   });
+export const startHighlightsAnalysis = (
+  projectId: string,
+  assetId: string,
+  opts: { windowMs?: number; topN?: number } = {},
+) =>
+  req<{ jobId: string }>(`/projects/${projectId}/analyze/highlights`, {
+    method: 'POST',
+    body: JSON.stringify({ assetId, ...opts }),
+  });
 export const createMarker = (
   projectId: string,
   marker: {

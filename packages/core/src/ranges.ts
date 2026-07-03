@@ -50,6 +50,46 @@ export function assetRangesToTimelineRanges(
   return normalizeRanges(mapped);
 }
 
+/** Gaps between the given ranges within [0, totalMs). */
+export function invertRanges(ranges: MsRange[], totalMs: number): MsRange[] {
+  const merged = normalizeRanges(ranges);
+  const out: MsRange[] = [];
+  let cursor = 0;
+  for (const r of merged) {
+    if (r.startMs > cursor) out.push({ startMs: cursor, endMs: Math.min(r.startMs, totalMs) });
+    cursor = Math.max(cursor, r.endMs);
+    if (cursor >= totalMs) break;
+  }
+  if (cursor < totalMs) out.push({ startMs: cursor, endMs: totalMs });
+  return out.filter((r) => r.endMs > r.startMs);
+}
+
+/**
+ * Inverse of assetRangesToTimelineRanges: project timeline ranges into the
+ * asset's own time through every clip playing that asset.
+ */
+export function timelineRangesToAssetRanges(
+  t: Timeline,
+  assetId: string,
+  ranges: MsRange[],
+): MsRange[] {
+  const mapped: MsRange[] = [];
+  for (const clip of t.clips) {
+    if (clip.assetId !== assetId) continue;
+    const clipEnd = clip.startMs + clip.durationMs;
+    for (const r of ranges) {
+      const s = Math.max(r.startMs, clip.startMs);
+      const e = Math.min(r.endMs, clipEnd);
+      if (e <= s) continue;
+      mapped.push({
+        startMs: clip.inMs + (s - clip.startMs),
+        endMs: clip.inMs + (e - clip.startMs),
+      });
+    }
+  }
+  return normalizeRanges(mapped);
+}
+
 /**
  * Ripple-delete: cut the given timeline ranges out of every track (splitting
  * clips as needed) and shift everything after each cut left so no gaps are
@@ -90,4 +130,10 @@ export function rippleDeleteRanges(t: Timeline, ranges: MsRange[]): Timeline {
     });
   }
   return { ...t, clips: nextClips };
+}
+
+/** Keep only the given timeline ranges (e.g. highlights), ripple-deleting the rest. */
+export function keepOnlyRanges(t: Timeline, ranges: MsRange[]): Timeline {
+  const totalMs = t.clips.reduce((max, c) => Math.max(max, c.startMs + c.durationMs), 0);
+  return rippleDeleteRanges(t, invertRanges(ranges, totalMs));
 }

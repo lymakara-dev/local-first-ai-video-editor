@@ -44,6 +44,7 @@ export function TimelineCanvas() {
   const snap = useEditor((s) => s.snap);
   const markers = useEditor((s) => s.markers);
   const showSilence = useEditor((s) => s.showSilence);
+  const showHighlights = useEditor((s) => s.showHighlights);
   const silenceRemoval = useEditor((s) => s.silenceRemoval);
 
   const msToPx = (ms: number) => (ms / 1000) * zoom;
@@ -318,6 +319,23 @@ export function TimelineCanvas() {
           }
         }
 
+        // Highlight overlays (green) mirror the silence mapping.
+        if (showHighlights && clip.assetId) {
+          for (const m of markers) {
+            if (m.kind !== 'highlight' || m.assetId !== clip.assetId) continue;
+            const s0 = Math.max(m.startMs, clip.inMs);
+            const s1 = Math.min(m.endMs, clip.inMs + clip.durationMs);
+            if (s1 <= s0) continue;
+            const sx = HEADER_W + msToPx(clip.startMs + (s0 - clip.inMs)) - scrollLeft;
+            const sw = Math.max(1, msToPx(s1 - s0));
+            ctx.fillStyle = '#4caf5026';
+            ctx.fillRect(sx, ry + 1, sw, rh - 2);
+            ctx.strokeStyle = '#4caf5066';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx + 0.5, ry + 1.5, sw - 1, rh - 3);
+          }
+        }
+
         // Scene boundary ticks (amber triangles at the top edge of the clip).
         if (clip.assetId) {
           for (const m of markers) {
@@ -387,7 +405,7 @@ export function TimelineCanvas() {
       ctx.closePath();
       ctx.fill();
     }
-  }, [timeline, assets, selection, playheadMs, zoom, snap, scrollLeft, size, markers, showSilence, silenceRemoval]);
+  }, [timeline, assets, selection, playheadMs, zoom, snap, scrollLeft, size, markers, showSilence, showHighlights, silenceRemoval]);
 
   return (
     <div

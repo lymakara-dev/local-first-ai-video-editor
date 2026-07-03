@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Clip, Timeline, Track } from './schemas.js';
-import { assetRangesToTimelineRanges, rippleDeleteRanges } from './ranges.js';
+import {
+  assetRangesToTimelineRanges,
+  invertRanges,
+  keepOnlyRanges,
+  rippleDeleteRanges,
+  timelineRangesToAssetRanges,
+} from './ranges.js';
 
 function track(id: string, kind: Track['kind']): Track {
   return { id, projectId: 'p', kind, name: id, sortOrder: 0, muted: false, locked: false };
@@ -109,5 +115,63 @@ describe('rippleDeleteRanges', () => {
       startMs: 0,
       durationMs: 1000,
     });
+  });
+});
+
+describe('invertRanges', () => {
+  it('returns the gaps between ranges within [0, totalMs)', () => {
+    expect(
+      invertRanges(
+        [
+          { startMs: 1000, endMs: 2000 },
+          { startMs: 3000, endMs: 4000 },
+        ],
+        5000,
+      ),
+    ).toEqual([
+      { startMs: 0, endMs: 1000 },
+      { startMs: 2000, endMs: 3000 },
+      { startMs: 4000, endMs: 5000 },
+    ]);
+  });
+
+  it('handles ranges touching the boundaries and empty input', () => {
+    expect(invertRanges([{ startMs: 0, endMs: 5000 }], 5000)).toEqual([]);
+    expect(invertRanges([], 5000)).toEqual([{ startMs: 0, endMs: 5000 }]);
+  });
+});
+
+describe('timelineRangesToAssetRanges', () => {
+  it('projects timeline ranges back into asset time through a trimmed clip', () => {
+    const t: Timeline = { tracks, clips: [clip('c1', 'v', 1000, 2000, 500)] };
+    expect(timelineRangesToAssetRanges(t, 'a1', [{ startMs: 1500, endMs: 2000 }])).toEqual([
+      { startMs: 1000, endMs: 1500 },
+    ]);
+  });
+
+  it('clamps to the clip span and ignores other assets', () => {
+    const t: Timeline = {
+      tracks,
+      clips: [clip('c1', 'v', 0, 1000, 0), clip('c2', 'v', 2000, 1000, 0, 'a2')],
+    };
+    expect(
+      timelineRangesToAssetRanges(t, 'a1', [
+        { startMs: 500, endMs: 2500 }, // covers end of c1 and part of a2's clip
+      ]),
+    ).toEqual([{ startMs: 500, endMs: 1000 }]);
+  });
+});
+
+describe('keepOnlyRanges', () => {
+  it('drops everything outside the kept ranges and closes the gaps', () => {
+    const t: Timeline = { tracks, clips: [clip('c1', 'v', 0, 5000, 0)] };
+    const out = keepOnlyRanges(t, [
+      { startMs: 1000, endMs: 2000 },
+      { startMs: 3000, endMs: 4000 },
+    ]);
+    const clips = [...out.clips].sort((a, b) => a.startMs - b.startMs);
+    expect(clips).toHaveLength(2);
+    expect(clips[0]).toMatchObject({ startMs: 0, durationMs: 1000, inMs: 1000 });
+    expect(clips[1]).toMatchObject({ startMs: 1000, durationMs: 1000, inMs: 3000 });
   });
 });

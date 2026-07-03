@@ -180,3 +180,37 @@ describe('scene analysis API', () => {
       .expect(400);
   }, 60000);
 });
+
+describe('highlight analysis API', () => {
+  it('scores loud regions above silence and persists highlight markers with reasons', async () => {
+    const http = app.getHttpServer();
+
+    const proj = await request(http).post('/projects').send({ name: 'H' }).expect(201);
+    const projectId = proj.body.id as string;
+    const imported = await request(http)
+      .post(`/projects/${projectId}/assets`)
+      .send({ srcPath: fixtureWav }) // 2s tone + 2s silence + 2s tone
+      .expect(201);
+    const assetId = imported.body.id as string;
+
+    const started = await request(http)
+      .post(`/projects/${projectId}/analyze/highlights`)
+      .send({ assetId, windowMs: 2000, topN: 2 })
+      .expect(201);
+    const job = await waitForJob(http, started.body.jobId as string);
+    expect(job.status).toBe('done');
+
+    const res = await request(http)
+      .get(`/projects/${projectId}/markers?kind=highlight`)
+      .expect(200);
+    const markers = res.body as Marker[];
+    expect(markers.length).toBeGreaterThanOrEqual(1);
+    // top regions must cover the loud tone windows, not the silent middle
+    for (const m of markers) {
+      expect(m.endMs <= 2000 || m.startMs >= 4000).toBe(true);
+      const data = JSON.parse(m.dataJson) as { score: number; reasons: string[] };
+      expect(data.score).toBeGreaterThan(0);
+      expect(data.reasons).toContain('loud audio');
+    }
+  }, 60000);
+});

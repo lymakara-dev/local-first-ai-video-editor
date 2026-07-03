@@ -76,8 +76,29 @@ Scene markers are **boundary points** (startMs=endMs=boundary, asset-relative), 
 
 **Steps:** 1. scenes.test (parse fixture + real ffmpeg red|blue cut at 2s) → impl. 2. Server job+endpoints+e2e. 3. UI panel + ticks. 4. Docs + check + commit.
 
-## FEATURE 3 — Highlight Detection (task level)
-`@lfve/ai` scoring: windowed audio RMS (ffmpeg astats), scene-change density (F2 markers), speech/subtitle density (F4 transcript), motion proxy (scene scores). Weighted score per window → top-N merged regions with reason strings. Markers kind=highlight (dataJson {score, reasons[]}). "Export highlights only" = rippleDeleteRanges inverse (keep ranges) then normal export. Face presence: deferred (documented) — needs a vision model; hook left in scorer.
+## FEATURE 3 — Highlight Detection (detailed)
+
+**Files:** Create `packages/ai/src/highlights.ts` (+test), `packages/video/src/rms.ts` (+test), `apps/web/src/panels/HighlightsPanel.tsx`. Modify: core ranges (invertRanges, timelineRangesToAssetRanges, keepOnlyRanges +tests), jobs.service (startHighlights + retry), analysis.controller (`POST /analyze/highlights {assetId, windowMs?, topN?}`), web api/store/App/TimelineCanvas. Docs: `docs/features/highlight-detection.md`.
+
+**Interfaces:**
+```ts
+// @lfve/video — ffmpeg -af aresample=16000,asetnsamples=<win>,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=- -f null -
+export interface RmsWindow { timeMs: number; rmsDb: number }
+export function parseRmsLevels(stdout, windowMs): RmsWindow[];
+export async function measureAudioRms(src, windowMs=1000): Promise<RmsWindow[]>;
+// @lfve/ai — pure scorer
+export interface HighlightInputs { durationMs; windowMs?=3000; rms: RmsWindow[]; sceneBoundaries: {timeMs,score}[]; speech: MsRange[] /* asset-relative */; topN?=5; facePresence?: never /* deferred hook */ }
+export interface HighlightRegion { startMs; endMs; score; reasons: string[] }
+export function scoreHighlights(i: HighlightInputs): HighlightRegion[];
+// weights: loudness .4, scene-cut density .25, speech coverage .25, motion proxy (scene score mass) .1; reasons for features > .5 normalized
+// @lfve/core
+export function invertRanges(ranges, totalMs): MsRange[];
+export function timelineRangesToAssetRanges(t, assetId, ranges): MsRange[]; // inverse projection through clips
+export function keepOnlyRanges(t, ranges): Timeline; // rippleDeleteRanges(invert)
+```
+Job: rms + scene markers (F2, if any) + speech (subtitle clips projected into asset time) → scoreHighlights → replace kind=highlight markers (asset-relative, dataJson {score, reasons}). UI: HighlightsPanel under Inspector — detect, list (time range, score bar, reasons, click-to-jump), "Keep only highlights" (undoable keepOnlyRanges on mapped timeline ranges) then normal export. Timeline: green translucent overlays, ⭐ toolbar toggle. Face presence deferred (needs vision model; scorer input hook documented).
+
+**Steps:** 1. core range helpers TDD. 2. rms TDD. 3. scorer TDD. 4. server job+endpoint+e2e. 5. UI. 6. Docs + check + commit.
 
 ## FEATURE 4 — Transcript Timeline (task level)
 Extend whisper worker with `return_timestamps:'word'`; new `transcripts` table (migration 003: id, project_id, asset_id, language, segments_json, words_json, audit) + TranscriptRepo; transcribe job also persists transcript; endpoints GET/PATCH `/projects/:id/transcript/:assetId`, exports `.srt/.vtt/.txt`; UI: Transcript panel — clickable words seek timeline, inline edit (undoable, syncs subtitle clips), search + replace-all.

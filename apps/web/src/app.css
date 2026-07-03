@@ -218,6 +218,18 @@ body,
   text-overflow: ellipsis;
 }
 
+.highlight__score {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  flex-shrink: 0;
+}
+
 /* Silence removal banner */
 .silence-banner {
   display: flex;

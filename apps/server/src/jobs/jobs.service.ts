@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Asset, ExportSettings, Job, Marker } from '@lfve/core';
-import { timelineDurationMs } from '@lfve/core';
+import { timelineDurationMs, timelineRangesToAssetRanges } from '@lfve/core';
 import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo } from '@lfve/db';
 import {
   buildExportArgs,
@@ -10,10 +10,16 @@ import {
   detectSilence,
   extractWav16kMono,
   generateThumbnail,
+  measureAudioRms,
   runFfmpeg,
   segmentsToSrt,
 } from '@lfve/video';
-import { DEFAULT_WHISPER_MODEL, segmentsToSubtitleClips, transcribeWav } from '@lfve/ai';
+import {
+  DEFAULT_WHISPER_MODEL,
+  scoreHighlights,
+  segmentsToSubtitleClips,
+  transcribeWav,
+} from '@lfve/ai';
 import { PATHS, type DataPaths } from '../paths.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { JobsGateway } from './jobs.gateway.js';
@@ -34,6 +40,12 @@ export interface ScenesRequest {
   assetId: string;
   threshold?: number;
   minSceneMs?: number;
+}
+
+export interface HighlightsRequest {
+  assetId: string;
+  windowMs?: number;
+  topN?: number;
 }
 
 @Injectable()
@@ -83,6 +95,8 @@ export class JobsService {
         return this.startSilence(old.projectId, payload as SilenceRequest);
       case 'scenes':
         return this.startScenes(old.projectId, payload as ScenesRequest);
+      case 'highlights':
+        return this.startHighlights(old.projectId, payload as HighlightsRequest);
       default:
         throw new BadRequestException(`Job type ${old.type} cannot be retried`);
     }
@@ -155,6 +169,57 @@ export class JobsService {
         this.update(job.id, { progress: 0.5 + (0.5 * (i + 1)) / boundaries.length });
       }
       this.markers.deleteWhere(projectId, 'scene', asset.id);
+      this.markers.insertMany(rows);
+    });
+  }
+
+  startHighlights(projectId: string, req: HighlightsRequest): Job {
+    this.projects.mustGet(projectId);
+    const asset = this.assets.get(req.assetId);
+    if (!asset) throw new BadRequestException(`Unknown asset ${req.assetId}`);
+    return this.enqueue(projectId, 'highlights', req, async (job) => {
+      const rms = await measureAudioRms(asset.srcPath, 1000);
+      this.update(job.id, { progress: 0.6 });
+
+      const sceneBoundaries = this.markers
+        .list(projectId, { kind: 'scene', assetId: asset.id })
+        .map((m) => ({
+          timeMs: m.startMs,
+          score: (JSON.parse(m.dataJson) as { score?: number }).score ?? 0.5,
+        }));
+
+      const timeline = this.timelines.load(projectId);
+      const subtitleTrackIds = new Set(
+        timeline.tracks.filter((t) => t.kind === 'subtitle').map((t) => t.id),
+      );
+      const speechTimeline = timeline.clips
+        .filter((c) => subtitleTrackIds.has(c.trackId) && c.text)
+        .map((c) => ({ startMs: c.startMs, endMs: c.startMs + c.durationMs }));
+      const speech = timelineRangesToAssetRanges(timeline, asset.id, speechTimeline);
+
+      const regions = scoreHighlights({
+        durationMs: asset.durationMs,
+        windowMs: req.windowMs,
+        topN: req.topN,
+        rms,
+        sceneBoundaries,
+        speech,
+      });
+
+      const now = Date.now();
+      const rows: Marker[] = regions.map((r) => ({
+        id: crypto.randomUUID(),
+        projectId,
+        assetId: asset.id,
+        kind: 'highlight',
+        startMs: r.startMs,
+        endMs: r.endMs,
+        label: r.reasons.join(', ') || null,
+        dataJson: JSON.stringify({ score: r.score, reasons: r.reasons }),
+        createdAt: now,
+        updatedAt: now,
+      }));
+      this.markers.deleteWhere(projectId, 'highlight', asset.id);
       this.markers.insertMany(rows);
     });
   }

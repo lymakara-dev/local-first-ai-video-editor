@@ -8,6 +8,7 @@ import { MediaLibrary } from './panels/MediaLibrary.js';
 import { ScenesPanel } from './panels/ScenesPanel.js';
 import { PreviewPlayer } from './panels/PreviewPlayer.js';
 import { Inspector } from './panels/Inspector.js';
+import { HighlightsPanel } from './panels/HighlightsPanel.js';
 import { ExportDialog } from './panels/ExportDialog.js';
 import { TimelineCanvas } from './timeline/TimelineCanvas.js';
 
@@ -48,6 +49,8 @@ function Editor() {
   const canRedo = useEditor((s) => s.canRedo);
   const showSilence = useEditor((s) => s.showSilence);
   const toggleShowSilence = useEditor((s) => s.toggleShowSilence);
+  const showHighlights = useEditor((s) => s.showHighlights);
+  const toggleShowHighlights = useEditor((s) => s.toggleShowHighlights);
   const silenceRemoval = useEditor((s) => s.silenceRemoval);
   const acceptSilenceRemoval = useEditor((s) => s.acceptSilenceRemoval);
   const cancelSilenceRemoval = useEditor((s) => s.cancelSilenceRemoval);
@@ -122,6 +125,13 @@ function Editor() {
             🔇
           </IconButton>
           <IconButton
+            label="Toggle highlight overlays"
+            active={showHighlights}
+            onClick={toggleShowHighlights}
+          >
+            ⭐
+          </IconButton>
+          <IconButton
             label={playing ? 'Pause (Space)' : 'Play (Space)'}
             onClick={() => setPlaying(!playing)}
           >
@@ -143,7 +153,10 @@ function Editor() {
           <ScenesPanel />
         </div>
         <PreviewPlayer />
-        <Inspector />
+        <div className="editor__left">
+          <Inspector />
+          <HighlightsPanel />
+        </div>
       </div>
 
       {silenceRemoval && (

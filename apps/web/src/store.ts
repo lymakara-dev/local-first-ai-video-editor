@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Asset, ExportSettings, Job, Marker, MsRange, Project, Timeline } from '@lfve/core';
-import { assetRangesToTimelineRanges, rippleDeleteRanges } from '@lfve/core';
+import { assetRangesToTimelineRanges, keepOnlyRanges, rippleDeleteRanges } from '@lfve/core';
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
 import { History, makeCommand } from './history.js';
@@ -25,6 +25,7 @@ export interface EditorState {
   canRedo: boolean;
   markers: Marker[];
   showSilence: boolean;
+  showHighlights: boolean;
   /** Pending "remove silences" proposal shown as a banner until accepted. */
   silenceRemoval: { assetId: string; ranges: MsRange[]; totalMs: number } | null;
 
@@ -51,6 +52,9 @@ export interface EditorState {
   refreshMarkers(): Promise<void>;
   analyzeSilence(assetId: string, opts?: { thresholdDb?: number; minDurationMs?: number }): Promise<string | null>;
   analyzeScenes(assetId: string, opts?: { threshold?: number; minSceneMs?: number }): Promise<void>;
+  analyzeHighlights(assetId: string, opts?: { windowMs?: number; topN?: number }): Promise<void>;
+  keepOnlyHighlights(assetId: string): void;
+  toggleShowHighlights(): void;
   renameMarker(id: string, label: string): Promise<void>;
   splitSceneAtPlayhead(assetId: string): Promise<void>;
   toggleShowSilence(): void;
@@ -104,6 +108,7 @@ export const useEditor = create<EditorState>((set, get) => {
     canRedo: false,
     markers: [],
     showSilence: true,
+    showHighlights: true,
     silenceRemoval: null,
 
     async refreshProjects() {
@@ -242,6 +247,37 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
+    async analyzeHighlights(assetId, opts = {}) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        await api.startHighlightsAnalysis(project.id, assetId, opts);
+        get().toast('info', 'Highlight detection started');
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    /** Ripple away everything except this asset's highlight regions. Undoable. */
+    keepOnlyHighlights(assetId) {
+      const { markers, timeline } = get();
+      const assetRanges = markers
+        .filter((m) => m.kind === 'highlight' && m.assetId === assetId)
+        .map((m) => ({ startMs: m.startMs, endMs: m.endMs }));
+      const ranges = assetRangesToTimelineRanges(timeline, assetId, assetRanges);
+      if (ranges.length === 0) {
+        get().toast('info', 'No highlights on the timeline for this asset');
+        return;
+      }
+      get().applyCommand('Keep only highlights', (t) => keepOnlyRanges(t, ranges));
+      set({ selection: [] });
+      get().toast('success', 'Timeline trimmed to highlights — export as usual');
+    },
+
+    toggleShowHighlights() {
+      set((s) => ({ showHighlights: !s.showHighlights }));
+    },
+
     async renameMarker(id, label) {
       try {
         const updated = await api.patchMarker(id, { label });
@@ -329,11 +365,15 @@ export const useEditor = create<EditorState>((set, get) => {
         if (job.type === 'transcribe') {
           void get().refreshFull();
           get().toast('success', 'Subtitles generated');
-        } else if (job.type === 'silence' || job.type === 'scenes') {
+        } else if (job.type === 'silence' || job.type === 'scenes' || job.type === 'highlights') {
           void get().refreshMarkers();
           get().toast(
             'success',
-            job.type === 'silence' ? 'Silence analysis complete' : 'Scene detection complete',
+            job.type === 'silence'
+              ? 'Silence analysis complete'
+              : job.type === 'scenes'
+                ? 'Scene detection complete'
+                : 'Highlight detection complete',
           );
         } else if (job.type === 'export') {
           get().toast('success', 'Export complete');
