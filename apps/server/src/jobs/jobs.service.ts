@@ -2,9 +2,14 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Asset, ExportSettings, Job, Marker } from '@lfve/core';
-import { timelineDurationMs, timelineRangesToAssetRanges } from '@lfve/core';
+import {
+  parseCaptionStyle,
+  timelineDurationMs,
+  timelineRangesToAssetRanges,
+} from '@lfve/core';
 import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo, TranscriptRepo } from '@lfve/db';
 import {
+  buildAss,
   buildExportArgs,
   detectScenes,
   detectSilence,
@@ -12,7 +17,7 @@ import {
   generateThumbnail,
   measureAudioRms,
   runFfmpeg,
-  segmentsToSrt,
+  type AssWord,
 } from '@lfve/video';
 import {
   DEFAULT_WHISPER_MODEL,
@@ -269,17 +274,34 @@ export class JobsService {
       const subtitleTrackIds = new Set(
         timeline.tracks.filter((t) => t.kind === 'subtitle' && !t.muted).map((t) => t.id),
       );
-      const subs = timeline.clips
+      // Karaoke word timings come from any transcript in the project; MVP
+      // subtitle placement keeps clip times aligned with transcript times.
+      const allWords: AssWord[] = this.transcripts
+        .listByProject(projectId)
+        .flatMap((t) => JSON.parse(t.wordsJson) as AssWord[]);
+      const subEvents = timeline.clips
         .filter((c) => subtitleTrackIds.has(c.trackId) && c.text)
         .sort((a, b) => a.startMs - b.startMs)
-        .map((c) => ({ startMs: c.startMs, endMs: c.startMs + c.durationMs, text: c.text! }));
-      let srtPath: string | null = null;
-      if (subs.length > 0) {
-        srtPath = path.join(this.paths.tmpDir, `${job.id}.srt`);
-        writeFileSync(srtPath, segmentsToSrt(subs));
+        .map((c) => {
+          const endMs = c.startMs + c.durationMs;
+          return {
+            startMs: c.startMs,
+            endMs,
+            text: c.text!,
+            style: parseCaptionStyle(c.styleJson),
+            words: allWords.filter((w) => w.startMs >= c.startMs && w.startMs < endMs),
+          };
+        });
+      let subsPath: string | null = null;
+      if (subEvents.length > 0) {
+        subsPath = path.join(this.paths.tmpDir, `${job.id}.ass`);
+        writeFileSync(
+          subsPath,
+          buildAss(subEvents, { playResX: settings.width, playResY: settings.height }),
+        );
       }
       const totalMs = timelineDurationMs(timeline);
-      const args = buildExportArgs(timeline, assetMap, settings, srtPath);
+      const args = buildExportArgs(timeline, assetMap, settings, subsPath);
       await runFfmpeg(
         args,
         (outMs) =>

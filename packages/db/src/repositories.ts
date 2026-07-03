@@ -50,6 +50,7 @@ function rowToClip(r: Row): Clip {
     durationMs: r.duration_ms as number,
     inMs: r.in_ms as number,
     text: (r.text ?? null) as string | null,
+    styleJson: (r.style_json ?? null) as string | null,
   };
 }
 
@@ -200,11 +201,20 @@ export class TimelineRepo {
         );
       }
       const insClip = this.db.prepare(
-        `INSERT INTO clips (id, track_id, asset_id, start_ms, duration_ms, in_ms, text)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO clips (id, track_id, asset_id, start_ms, duration_ms, in_ms, text, style_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (const c of t.clips) {
-        insClip.run(c.id, c.trackId, c.assetId, c.startMs, c.durationMs, c.inMs, c.text);
+        insClip.run(
+          c.id,
+          c.trackId,
+          c.assetId,
+          c.startMs,
+          c.durationMs,
+          c.inMs,
+          c.text,
+          c.styleJson ?? null,
+        );
       }
     });
     run();

@@ -79,6 +79,17 @@ describe('TimelineRepo', () => {
     expect(loaded.tracks[0]?.muted).toBe(false);
   });
 
+  it('round-trips clip styleJson (migration 004)', () => {
+    const p = projects.create('P');
+    const styled = {
+      ...makeClip('c1', 't1', 0),
+      styleJson: '{"animation":"karaoke"}',
+    };
+    timelines.saveAll(p.id, { tracks: [makeTrack('t1', p.id, 'subtitle', 0)], clips: [styled] });
+    const loaded = timelines.load(p.id);
+    expect(loaded.clips[0]?.styleJson).toBe('{"animation":"karaoke"}');
+  });
+
   it('saveAll replaces previous state without duplicates', () => {
     const p = projects.create('P');
     const t1: Timeline = { tracks: [makeTrack('t1', p.id, 'video', 0)], clips: [makeClip('c1', 't1', 0)] };

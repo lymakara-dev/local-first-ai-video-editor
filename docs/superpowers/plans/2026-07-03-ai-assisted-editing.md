@@ -108,8 +108,13 @@ Job: rms + scene markers (F2, if any) + speech (subtitle clips projected into as
 
 **Steps:** 1. wordsToSegments + vtt/txt TDD. 2. worker/transcriber words. 3. migration 003 + repo TDD. 4. endpoints + e2e (upsert→get→export; no model download). 5. TranscriptPanel (click-to-seek words, inline edit, search/replace-all). 6. Docs + check + commit.
 
-## FEATURE 5 — Caption System (task level)
-`clips.style_json` (migration 004) + CaptionStyle zod schema (font, size, colors, stroke, shadow, background, align, position, safe-area, animation: none|fade|pop|scale|karaoke|word|line, template presets); preview overlay renders styled/animated captions (CSS keyframes; karaoke uses word timestamps); export switches SRT→**ASS** builder in `@lfve/video` (styles + \k karaoke tags) burned via existing subtitles filter; Caption editor panel in Inspector for subtitle clips.
+## FEATURE 5 — Caption System (detailed)
+
+**Files:** Create `packages/video/src/ass.ts` (+test), `apps/web/src/panels/CaptionEditor.tsx`. Modify: core schemas (CaptionStyleSchema + CAPTION_PRESETS + `ClipSchema.styleJson` optional-nullable), db migration 004 (`ALTER TABLE clips ADD COLUMN style_json`) + TimelineRepo round-trip (+test), jobs.service export (SRT→ASS with per-style ASS Styles + \\k karaoke from transcript words), PreviewPlayer styled overlay + CSS keyframes, Inspector embeds CaptionEditor for subtitle clips. Docs: `docs/features/caption-system.md`.
+
+**Decisions:** CaptionStyle: fontFamily, fontSizePct (% of video height), color, strokeColor, strokeWidth, shadow, background (nullable), align left|center|right, position top|middle|bottom, safeAreaPct, animation none|fade|pop|scale|karaoke|word|line, bold. Presets: default, bold-pop, karaoke, minimal, banner. `buildAss(events, {playResX, playResY})` builds one ASS Style per distinct styleJson; events reference theirs; karaoke events get `{\\k}` per word (words = transcript words overlapping the clip, clip times == asset times in the MVP placement). Export always writes .ass now (subtitles filter reads it natively). Preview renders the active subtitle with inline styles + CSS animations; karaoke/word highlight words with startMs ≤ playhead.
+
+**Steps:** 1. Schema + presets. 2. Migration 004 + repo round-trip TDD. 3. buildAss TDD. 4. Export wiring. 5. Preview + editor UI. 6. Docs + check + commit.
 
 ## FEATURE 6 — Auto Chapter Generation (task level)
 Heuristic generator in `@lfve/ai`: candidate boundaries = scene markers ∩ long transcript pauses / sentence starts; min chapter length; titles = leading sentence keywords. Markers kind=chapter (timeline-relative, label=title). Job 'chapters'; UI chapter strip on ruler + editable list panel; export YouTube-format `chapters.txt` + JSON.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Field, Input, Panel } from '@lfve/ui';
 import { useEditor } from '../store.js';
+import { CaptionEditor } from './CaptionEditor.js';
 
 export function Inspector() {
   const timeline = useEditor((s) => s.timeline);
@@ -59,17 +60,20 @@ export function Inspector() {
         {numField('Duration (ms)', clip.durationMs, (v) => patchClip({ durationMs: Math.max(50, v) }), 50)}
         {clip.assetId && numField('Source offset (ms)', clip.inMs, (v) => patchClip({ inMs: v }))}
         {clip.assetId === null && (
-          <Field label="Subtitle text">
-            <textarea
-              className="ui-input inspector__textarea"
-              value={text}
-              rows={4}
-              onChange={(e) => setText(e.target.value)}
-              onBlur={() => {
-                if (text !== clip.text) patchClip({ text });
-              }}
-            />
-          </Field>
+          <>
+            <Field label="Subtitle text">
+              <textarea
+                className="ui-input inspector__textarea"
+                value={text}
+                rows={4}
+                onChange={(e) => setText(e.target.value)}
+                onBlur={() => {
+                  if (text !== clip.text) patchClip({ text });
+                }}
+              />
+            </Field>
+            <CaptionEditor clip={clip} />
+          </>
         )}
       </div>
     </Panel>

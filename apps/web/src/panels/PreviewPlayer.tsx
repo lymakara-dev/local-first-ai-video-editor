@@ -1,7 +1,70 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { timelineDurationMs } from '@lfve/core';
-import { mediaUrl } from '../api.js';
+import type { CaptionStyle, Clip } from '@lfve/core';
+import { parseCaptionStyle, timelineDurationMs } from '@lfve/core';
+import { mediaUrl, type TranscriptSegmentDto } from '../api.js';
 import { useEditor } from '../store.js';
+
+/** Inline styles for the caption overlay derived from a CaptionStyle. */
+function captionCss(s: CaptionStyle): React.CSSProperties {
+  const stroke =
+    s.strokeWidth > 0
+      ? `${'-1px -1px 0 C, 1px -1px 0 C, -1px 1px 0 C, 1px 1px 0 C'.replaceAll('C', s.strokeColor)}${s.shadow ? ', 2px 2px 4px #000000cc' : ''}`
+      : s.shadow
+        ? '2px 2px 4px #000000cc'
+        : undefined;
+  return {
+    fontSize: `${s.fontSizePct}cqh`,
+    color: s.color,
+    fontWeight: s.bold ? 700 : 400,
+    fontFamily: s.fontFamily,
+    textAlign: s.align,
+    textShadow: stroke,
+    background: s.background ?? undefined,
+    top: s.position === 'top' ? `${s.safeAreaPct}%` : s.position === 'middle' ? '50%' : undefined,
+    bottom: s.position === 'bottom' ? `${s.safeAreaPct}%` : undefined,
+    transform: s.position === 'middle' ? 'translateY(-50%)' : undefined,
+  };
+}
+
+function CaptionOverlay({ clip, playheadMs }: { clip: Clip; playheadMs: number }) {
+  const transcripts = useEditor((s) => s.transcripts);
+  const style = parseCaptionStyle(clip.styleJson);
+  const endMs = clip.startMs + clip.durationMs;
+
+  const words = useMemo(() => {
+    if (!['karaoke', 'word'].includes(style.animation)) return null;
+    const all = Object.values(transcripts).flatMap(
+      (t) => JSON.parse(t.wordsJson) as TranscriptSegmentDto[],
+    );
+    const inRange = all.filter((w) => w.startMs >= clip.startMs && w.startMs < endMs);
+    return inRange.length > 0 ? inRange : null;
+  }, [transcripts, style.animation, clip.startMs, endMs]);
+
+  const animClass =
+    style.animation === 'fade' || style.animation === 'line'
+      ? 'caption--fade'
+      : style.animation === 'pop'
+        ? 'caption--pop'
+        : style.animation === 'scale'
+          ? 'caption--scale'
+          : '';
+
+  return (
+    <div key={clip.id} className={`preview__subtitle ${animClass}`} style={captionCss(style)}>
+      {words
+        ? words.map((w, i) => {
+            const active = playheadMs >= w.startMs;
+            if (style.animation === 'word' && !active) return null;
+            return (
+              <span key={i} className={active && style.animation === 'karaoke' ? 'caption__word--active' : undefined}>
+                {w.text}{' '}
+              </span>
+            );
+          })
+        : clip.text}
+    </div>
+  );
+}
 
 /**
  * Plays the source media of the clip under the playhead, seeked to the
@@ -27,7 +90,7 @@ export function PreviewPlayer() {
     );
   }, [timeline, videoTrack, playheadMs]);
 
-  const subtitleText = useMemo(() => {
+  const subtitleClip = useMemo(() => {
     const subIds = new Set(
       timeline.tracks.filter((t) => t.kind === 'subtitle' && !t.muted).map((t) => t.id),
     );
@@ -38,7 +101,7 @@ export function PreviewPlayer() {
           c.text &&
           playheadMs >= c.startMs &&
           playheadMs < c.startMs + c.durationMs,
-      )?.text ?? null
+      ) ?? null
     );
   }, [timeline, playheadMs]);
 
@@ -98,7 +161,7 @@ export function PreviewPlayer() {
       <div className="preview__stage">
         <video ref={videoRef} className="preview__video" muted={false} playsInline />
         {!activeClip && <div className="preview__empty">No clip at playhead</div>}
-        {subtitleText && <div className="preview__subtitle">{subtitleText}</div>}
+        {subtitleClip && <CaptionOverlay clip={subtitleClip} playheadMs={playheadMs} />}
       </div>
     </div>
   );

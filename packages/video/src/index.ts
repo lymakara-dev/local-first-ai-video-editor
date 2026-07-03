@@ -7,3 +7,4 @@ export * from './ffmpeg-run.js';
 export * from './silence.js';
 export * from './scenes.js';
 export * from './rms.js';
+export * from './ass.js';

@@ -107,4 +107,7 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_transcripts_project ON transcripts(project_id);
   `,
+  `
+  ALTER TABLE clips ADD COLUMN style_json TEXT;
+  `,
 ];

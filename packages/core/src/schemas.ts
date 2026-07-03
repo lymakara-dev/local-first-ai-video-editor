@@ -43,8 +43,69 @@ export const ClipSchema = z.object({
   durationMs: z.number().int().positive(),
   inMs: z.number().int().nonnegative(),
   text: z.string().nullable(),
+  /** JSON-encoded CaptionStyle for subtitle clips; null/absent = default style. */
+  styleJson: z.string().nullable().optional(),
 });
 export type Clip = z.infer<typeof ClipSchema>;
+
+export const CaptionStyleSchema = z.object({
+  fontFamily: z.string().default('Arial'),
+  /** Font size as % of video height. */
+  fontSizePct: z.number().min(1).max(20).default(5),
+  color: z.string().default('#ffffff'),
+  strokeColor: z.string().default('#000000'),
+  strokeWidth: z.number().min(0).max(10).default(2),
+  shadow: z.boolean().default(true),
+  /** CSS color with alpha, or null for no box. */
+  background: z.string().nullable().default(null),
+  align: z.enum(['left', 'center', 'right']).default('center'),
+  position: z.enum(['top', 'middle', 'bottom']).default('bottom'),
+  /** Margin from the frame edge as % of video height. */
+  safeAreaPct: z.number().min(0).max(25).default(5),
+  animation: z
+    .enum(['none', 'fade', 'pop', 'scale', 'karaoke', 'word', 'line'])
+    .default('none'),
+  bold: z.boolean().default(true),
+});
+export type CaptionStyle = z.infer<typeof CaptionStyleSchema>;
+
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = CaptionStyleSchema.parse({});
+
+export const CAPTION_PRESETS: Record<string, CaptionStyle> = {
+  default: DEFAULT_CAPTION_STYLE,
+  'bold-pop': CaptionStyleSchema.parse({
+    fontSizePct: 7,
+    strokeWidth: 3,
+    animation: 'pop',
+  }),
+  karaoke: CaptionStyleSchema.parse({
+    fontSizePct: 6,
+    color: '#ffff55',
+    animation: 'karaoke',
+  }),
+  minimal: CaptionStyleSchema.parse({
+    fontSizePct: 4,
+    strokeWidth: 0,
+    shadow: false,
+    bold: false,
+    background: '#000000a0',
+  }),
+  banner: CaptionStyleSchema.parse({
+    position: 'top',
+    background: '#000000c0',
+    animation: 'fade',
+  }),
+};
+
+/** Parse a clip's styleJson, falling back to the default style. */
+export function parseCaptionStyle(styleJson: string | null | undefined): CaptionStyle {
+  if (!styleJson) return DEFAULT_CAPTION_STYLE;
+  try {
+    return CaptionStyleSchema.parse(JSON.parse(styleJson));
+  } catch {
+    return DEFAULT_CAPTION_STYLE;
+  }
+}
 
 export const TimelineSchema = z.object({
   tracks: z.array(TrackSchema),
