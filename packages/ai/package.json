@@ -11,5 +11,9 @@
   },
   "scripts": {
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
+    "@lfve/core": "workspace:*"
   }
 }
