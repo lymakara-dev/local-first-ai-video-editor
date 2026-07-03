@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import type { Asset } from '@lfve/core';
 import { Button, Input, Panel } from '@lfve/ui';
 import { thumbnailUrl } from '../api.js';
 import { useEditor } from '../store.js';
+import { SilenceDialog } from './SilenceDialog.js';
 
 function fmtDuration(ms: number): string {
   const s = Math.round(ms / 1000);
@@ -14,6 +16,7 @@ export function MediaLibrary() {
   const transcribe = useEditor((s) => s.transcribe);
   const jobs = useEditor((s) => s.jobs);
   const [manualPath, setManualPath] = useState('');
+  const [silenceAsset, setSilenceAsset] = useState<Asset | null>(null);
 
   async function onImport() {
     if (window.lfve) {
@@ -91,6 +94,13 @@ export function MediaLibrary() {
             >
               CC
             </Button>
+            <Button
+              variant="ghost"
+              onClick={() => setSilenceAsset(a)}
+              title="Detect silent ranges in this asset"
+            >
+              🔇
+            </Button>
           </div>
         ))}
         {activeTranscribe && (
@@ -99,6 +109,9 @@ export function MediaLibrary() {
           </div>
         )}
       </div>
+      {silenceAsset && (
+        <SilenceDialog asset={silenceAsset} onClose={() => setSilenceAsset(null)} />
+      )}
     </Panel>
   );
 }

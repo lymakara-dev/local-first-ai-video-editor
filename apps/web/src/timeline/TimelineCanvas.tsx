@@ -42,6 +42,9 @@ export function TimelineCanvas() {
   const playheadMs = useEditor((s) => s.playheadMs);
   const zoom = useEditor((s) => s.zoom);
   const snap = useEditor((s) => s.snap);
+  const markers = useEditor((s) => s.markers);
+  const showSilence = useEditor((s) => s.showSilence);
+  const silenceRemoval = useEditor((s) => s.silenceRemoval);
 
   const msToPx = (ms: number) => (ms / 1000) * zoom;
   const pxToMs = (px: number) => (px / zoom) * 1000;
@@ -298,6 +301,23 @@ export function TimelineCanvas() {
         ctx.fill();
         ctx.stroke();
 
+        // Silence overlays: map asset-relative silence markers into this clip's window.
+        if (showSilence && clip.assetId) {
+          for (const m of markers) {
+            if (m.kind !== 'silence' || m.assetId !== clip.assetId) continue;
+            const s0 = Math.max(m.startMs, clip.inMs);
+            const s1 = Math.min(m.endMs, clip.inMs + clip.durationMs);
+            if (s1 <= s0) continue;
+            const sx = HEADER_W + msToPx(clip.startMs + (s0 - clip.inMs)) - scrollLeft;
+            const sw = Math.max(1, msToPx(s1 - s0));
+            ctx.fillStyle = '#ff5c6c2e';
+            ctx.fillRect(sx, ry + 1, sw, rh - 2);
+            ctx.strokeStyle = '#ff5c6c66';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx + 0.5, ry + 1.5, sw - 1, rh - 3);
+          }
+        }
+
         const asset = clip.assetId ? assets.find((a) => a.id === clip.assetId) : null;
         const label = clip.text ?? asset?.srcPath.split('/').pop() ?? 'clip';
         ctx.save();
@@ -322,6 +342,17 @@ export function TimelineCanvas() {
       ctx.fillText(track.kind, 10, y + 36);
     });
 
+    // Pending silence-removal ranges span all tracks as hatched columns.
+    if (silenceRemoval) {
+      for (const r of silenceRemoval.ranges) {
+        const x0 = HEADER_W + msToPx(r.startMs) - scrollLeft;
+        const w = Math.max(1, msToPx(r.endMs - r.startMs));
+        if (x0 + w < HEADER_W || x0 > size.w) continue;
+        ctx.fillStyle = '#ff5c6c40';
+        ctx.fillRect(x0, RULER_H, w, size.h - RULER_H);
+      }
+    }
+
     // Playhead
     const px = HEADER_W + msToPx(playheadMs) - scrollLeft;
     if (px >= HEADER_W) {
@@ -339,7 +370,7 @@ export function TimelineCanvas() {
       ctx.closePath();
       ctx.fill();
     }
-  }, [timeline, assets, selection, playheadMs, zoom, snap, scrollLeft, size]);
+  }, [timeline, assets, selection, playheadMs, zoom, snap, scrollLeft, size, markers, showSilence, silenceRemoval]);
 
   return (
     <div

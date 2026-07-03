@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Asset, ExportSettings, Job } from '@lfve/core';
+import type { Asset, ExportSettings, Job, Marker } from '@lfve/core';
 import { timelineDurationMs } from '@lfve/core';
-import { AssetRepo, JobRepo, TimelineRepo } from '@lfve/db';
+import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo } from '@lfve/db';
 import {
   buildExportArgs,
+  detectSilence,
   extractWav16kMono,
   runFfmpeg,
   segmentsToSrt,
@@ -21,6 +22,12 @@ export interface TranscribeRequest {
   modelId?: string;
 }
 
+export interface SilenceRequest {
+  assetId: string;
+  thresholdDb?: number;
+  minDurationMs?: number;
+}
+
 @Injectable()
 export class JobsService {
   private readonly aborters = new Map<string, AbortController>();
@@ -30,6 +37,7 @@ export class JobsService {
     private readonly jobs: JobRepo,
     private readonly assets: AssetRepo,
     private readonly timelines: TimelineRepo,
+    private readonly markers: MarkerRepo,
     private readonly projects: ProjectsService,
     private readonly gateway: JobsGateway,
     @Inject(PATHS) private readonly paths: DataPaths,
@@ -44,6 +52,58 @@ export class JobsService {
   cancel(id: string): void {
     this.get(id);
     this.aborters.get(id)?.abort();
+  }
+
+  listByProject(projectId: string): Job[] {
+    this.projects.mustGet(projectId);
+    return this.jobs.listByProject(projectId);
+  }
+
+  /** Re-run a finished job as a fresh job with the same type and payload. */
+  retry(id: string): Job {
+    const old = this.get(id);
+    if (old.status === 'queued' || old.status === 'running') {
+      throw new BadRequestException(`Job ${id} is still ${old.status}`);
+    }
+    const payload = JSON.parse(old.payloadJson) as unknown;
+    switch (old.type) {
+      case 'transcribe':
+        return this.startTranscribe(old.projectId, payload as TranscribeRequest);
+      case 'export':
+        return this.startExport(old.projectId, payload as ExportSettings);
+      case 'silence':
+        return this.startSilence(old.projectId, payload as SilenceRequest);
+      default:
+        throw new BadRequestException(`Job type ${old.type} cannot be retried`);
+    }
+  }
+
+  startSilence(projectId: string, req: SilenceRequest): Job {
+    this.projects.mustGet(projectId);
+    const asset = this.assets.get(req.assetId);
+    if (!asset) throw new BadRequestException(`Unknown asset ${req.assetId}`);
+    return this.enqueue(projectId, 'silence', req, async (job) => {
+      const ranges = await detectSilence(asset.srcPath, {
+        thresholdDb: req.thresholdDb,
+        minDurationMs: req.minDurationMs,
+      });
+      this.update(job.id, { progress: 0.9 });
+      const now = Date.now();
+      const rows: Marker[] = ranges.map((r) => ({
+        id: crypto.randomUUID(),
+        projectId,
+        assetId: asset.id,
+        kind: 'silence',
+        startMs: r.startMs,
+        endMs: r.endMs,
+        label: null,
+        dataJson: JSON.stringify({ confidence: r.confidence }),
+        createdAt: now,
+        updatedAt: now,
+      }));
+      this.markers.deleteWhere(projectId, 'silence', asset.id);
+      this.markers.insertMany(rows);
+    });
   }
 
   startTranscribe(projectId: string, req: TranscribeRequest): Job {

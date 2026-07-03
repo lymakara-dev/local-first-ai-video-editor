@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { Asset, Clip, Job, Project, Timeline, Track } from '@lfve/core';
+import type { Asset, Clip, Job, Marker, Project, Timeline, Track } from '@lfve/core';
 
 type Row = Record<string, unknown>;
 
@@ -208,6 +208,106 @@ export class TimelineRepo {
       }
     });
     run();
+  }
+}
+
+function rowToMarker(r: Row): Marker {
+  return {
+    id: r.id as string,
+    projectId: r.project_id as string,
+    assetId: (r.asset_id ?? null) as string | null,
+    kind: r.kind as Marker['kind'],
+    startMs: r.start_ms as number,
+    endMs: r.end_ms as number,
+    label: (r.label ?? null) as string | null,
+    dataJson: r.data_json as string,
+    createdAt: r.created_at as number,
+    updatedAt: r.updated_at as number,
+  };
+}
+
+export class MarkerRepo {
+  constructor(private db: Database.Database) {}
+
+  insertMany(markers: Marker[]): void {
+    const ins = this.db.prepare(
+      `INSERT INTO markers (id, project_id, asset_id, kind, start_ms, end_ms, label, data_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const run = this.db.transaction(() => {
+      for (const m of markers) {
+        ins.run(
+          m.id,
+          m.projectId,
+          m.assetId,
+          m.kind,
+          m.startMs,
+          m.endMs,
+          m.label,
+          m.dataJson,
+          m.createdAt,
+          m.updatedAt,
+        );
+      }
+    });
+    run();
+  }
+
+  list(projectId: string, filter: { kind?: Marker['kind']; assetId?: string } = {}): Marker[] {
+    let sql = 'SELECT * FROM markers WHERE project_id = ?';
+    const params: unknown[] = [projectId];
+    if (filter.kind) {
+      sql += ' AND kind = ?';
+      params.push(filter.kind);
+    }
+    if (filter.assetId) {
+      sql += ' AND asset_id = ?';
+      params.push(filter.assetId);
+    }
+    sql += ' ORDER BY start_ms';
+    return (this.db.prepare(sql).all(...params) as Row[]).map(rowToMarker);
+  }
+
+  get(id: string): Marker | null {
+    const r = this.db.prepare('SELECT * FROM markers WHERE id = ?').get(id) as Row | undefined;
+    return r ? rowToMarker(r) : null;
+  }
+
+  patch(
+    id: string,
+    patch: Partial<Pick<Marker, 'label' | 'startMs' | 'endMs' | 'dataJson'>>,
+  ): void {
+    const existing = this.get(id);
+    if (!existing) return;
+    this.db
+      .prepare(
+        'UPDATE markers SET label = ?, start_ms = ?, end_ms = ?, data_json = ?, updated_at = ? WHERE id = ?',
+      )
+      .run(
+        patch.label !== undefined ? patch.label : existing.label,
+        patch.startMs ?? existing.startMs,
+        patch.endMs ?? existing.endMs,
+        patch.dataJson ?? existing.dataJson,
+        Date.now(),
+        id,
+      );
+  }
+
+  delete(id: string): void {
+    this.db.prepare('DELETE FROM markers WHERE id = ?').run(id);
+  }
+
+  /** Delete all markers of a kind (optionally scoped to one asset), e.g. before re-analysis. */
+  deleteWhere(projectId: string, kind: Marker['kind'], assetId?: string): void {
+    if (assetId) {
+      this.db
+        .prepare('DELETE FROM markers WHERE project_id = ? AND kind = ? AND asset_id = ?')
+        .run(projectId, kind, assetId);
+    } else {
+      this.db
+        .prepare('DELETE FROM markers WHERE project_id = ? AND kind = ?')
+        .run(projectId, kind);
+    }
   }
 }
 

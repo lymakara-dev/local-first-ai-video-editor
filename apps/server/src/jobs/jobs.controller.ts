@@ -51,9 +51,20 @@ export class JobsController {
     return { jobId: job.id, outputPath: settings.outputPath };
   }
 
+  @Get('projects/:id/jobs')
+  listByProject(@Param('id') projectId: string) {
+    return this.service.listByProject(projectId);
+  }
+
   @Get('jobs/:id')
   get(@Param('id') id: string) {
     return this.service.get(id);
+  }
+
+  @Post('jobs/:id/retry')
+  retry(@Param('id') id: string) {
+    const job = this.service.retry(id);
+    return { jobId: job.id };
   }
 
   @Post('jobs/:id/cancel')

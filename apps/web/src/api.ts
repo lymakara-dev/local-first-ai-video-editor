@@ -1,4 +1,4 @@
-import type { Asset, ExportSettings, Job, Project, Timeline } from '@lfve/core';
+import type { Asset, ExportSettings, Job, Marker, MarkerKind, Project, Timeline } from '@lfve/core';
 
 const port = typeof window !== 'undefined' && window.lfve ? window.lfve.serverPort : 5174;
 export const BASE = `http://127.0.0.1:${port}`;
@@ -60,6 +60,35 @@ export const startExport = (projectId: string, settings: Partial<ExportSettings>
 export const cancelJob = (jobId: string) =>
   req<void>(`/jobs/${jobId}/cancel`, { method: 'POST' });
 export const getJob = (jobId: string) => req<Job>(`/jobs/${jobId}`);
+export const listJobs = (projectId: string) => req<Job[]>(`/projects/${projectId}/jobs`);
+export const retryJob = (jobId: string) =>
+  req<{ jobId: string }>(`/jobs/${jobId}/retry`, { method: 'POST' });
+
+export const startSilenceAnalysis = (
+  projectId: string,
+  assetId: string,
+  opts: { thresholdDb?: number; minDurationMs?: number } = {},
+) =>
+  req<{ jobId: string }>(`/projects/${projectId}/analyze/silence`, {
+    method: 'POST',
+    body: JSON.stringify({ assetId, ...opts }),
+  });
+export const listMarkers = (
+  projectId: string,
+  filter: { kind?: MarkerKind; assetId?: string } = {},
+) => {
+  const q = new URLSearchParams();
+  if (filter.kind) q.set('kind', filter.kind);
+  if (filter.assetId) q.set('assetId', filter.assetId);
+  const qs = q.toString();
+  return req<Marker[]>(`/projects/${projectId}/markers${qs ? `?${qs}` : ''}`);
+};
+export const patchMarker = (
+  id: string,
+  patch: { label?: string | null; startMs?: number; endMs?: number },
+) => req<Marker>(`/markers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+export const deleteMarker = (id: string) =>
+  req<void>(`/markers/${id}`, { method: 'DELETE' });
 
 export const mediaUrl = (assetId: string) => `${BASE}/media/${assetId}`;
 export const thumbnailUrl = (assetId: string) => `${BASE}/media/${assetId}/thumbnail`;

@@ -1,5 +1,12 @@
 import type { Provider } from '@nestjs/common';
-import { AssetRepo, JobRepo, ProjectRepo, TimelineRepo, openDatabase } from '@lfve/db';
+import {
+  AssetRepo,
+  JobRepo,
+  MarkerRepo,
+  ProjectRepo,
+  TimelineRepo,
+  openDatabase,
+} from '@lfve/db';
 import type Database from 'better-sqlite3';
 import { PATHS, resolveDataPaths, type DataPaths } from './paths.js';
 
@@ -16,4 +23,5 @@ export const dataProviders: Provider[] = [
   { provide: AssetRepo, useFactory: (db: Database.Database) => new AssetRepo(db), inject: [DB] },
   { provide: TimelineRepo, useFactory: (db: Database.Database) => new TimelineRepo(db), inject: [DB] },
   { provide: JobRepo, useFactory: (db: Database.Database) => new JobRepo(db), inject: [DB] },
+  { provide: MarkerRepo, useFactory: (db: Database.Database) => new MarkerRepo(db), inject: [DB] },
 ];

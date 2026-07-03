@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Asset, ExportSettings, Job, Project, Timeline } from '@lfve/core';
+import type { Asset, ExportSettings, Job, Marker, MsRange, Project, Timeline } from '@lfve/core';
+import { assetRangesToTimelineRanges, rippleDeleteRanges } from '@lfve/core';
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
 import { History, makeCommand } from './history.js';
@@ -22,6 +23,10 @@ export interface EditorState {
   toasts: ToastItem[];
   canUndo: boolean;
   canRedo: boolean;
+  markers: Marker[];
+  showSilence: boolean;
+  /** Pending "remove silences" proposal shown as a banner until accepted. */
+  silenceRemoval: { assetId: string; ranges: MsRange[]; totalMs: number } | null;
 
   refreshProjects(): Promise<void>;
   createProject(name: string): Promise<void>;
@@ -42,6 +47,14 @@ export interface EditorState {
   setPlaying(playing: boolean): void;
   setZoom(zoom: number): void;
   toggleSnap(): void;
+
+  refreshMarkers(): Promise<void>;
+  analyzeSilence(assetId: string, opts?: { thresholdDb?: number; minDurationMs?: number }): Promise<string | null>;
+  toggleShowSilence(): void;
+  proposeSilenceRemoval(assetId: string, paddingMs?: number): void;
+  acceptSilenceRemoval(): void;
+  cancelSilenceRemoval(): void;
+  deleteMarker(id: string): Promise<void>;
 
   onJob(job: Job): void;
   transcribe(assetId: string): Promise<void>;
@@ -86,6 +99,9 @@ export const useEditor = create<EditorState>((set, get) => {
     toasts: [],
     canUndo: false,
     canRedo: false,
+    markers: [],
+    showSilence: true,
+    silenceRemoval: null,
 
     async refreshProjects() {
       set({ projects: await api.listProjects() });
@@ -109,7 +125,10 @@ export const useEditor = create<EditorState>((set, get) => {
         canUndo: false,
         canRedo: false,
         lastExport: null,
+        markers: [],
+        silenceRemoval: null,
       });
+      void get().refreshMarkers();
     },
 
     async deleteProject(id) {
@@ -125,6 +144,8 @@ export const useEditor = create<EditorState>((set, get) => {
         timeline: emptyTimeline,
         selection: [],
         playing: false,
+        markers: [],
+        silenceRemoval: null,
       });
       void get().refreshProjects();
     },
@@ -189,6 +210,67 @@ export const useEditor = create<EditorState>((set, get) => {
       set((s) => ({ snap: !s.snap }));
     },
 
+    async refreshMarkers() {
+      const { project } = get();
+      if (!project) return;
+      set({ markers: await api.listMarkers(project.id) });
+    },
+
+    async analyzeSilence(assetId, opts = {}) {
+      const { project } = get();
+      if (!project) return null;
+      try {
+        const res = await api.startSilenceAnalysis(project.id, assetId, opts);
+        return res.jobId;
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+        return null;
+      }
+    },
+
+    toggleShowSilence() {
+      set((s) => ({ showSilence: !s.showSilence }));
+    },
+
+    proposeSilenceRemoval(assetId, paddingMs = 100) {
+      const { markers, timeline } = get();
+      const assetRanges = markers
+        .filter((m) => m.kind === 'silence' && m.assetId === assetId)
+        .map((m) => ({ startMs: m.startMs + paddingMs, endMs: m.endMs - paddingMs }))
+        .filter((r) => r.endMs > r.startMs);
+      const ranges = assetRangesToTimelineRanges(timeline, assetId, assetRanges);
+      if (ranges.length === 0) {
+        get().toast('info', 'No removable silences on the timeline for this asset');
+        return;
+      }
+      const totalMs = ranges.reduce((sum, r) => sum + (r.endMs - r.startMs), 0);
+      set({ silenceRemoval: { assetId, ranges, totalMs } });
+    },
+
+    acceptSilenceRemoval() {
+      const proposal = get().silenceRemoval;
+      if (!proposal) return;
+      get().applyCommand('Remove silences', (t) => rippleDeleteRanges(t, proposal.ranges));
+      set({ silenceRemoval: null, selection: [] });
+      get().toast(
+        'success',
+        `Removed ${proposal.ranges.length} silent region${proposal.ranges.length === 1 ? '' : 's'}`,
+      );
+    },
+
+    cancelSilenceRemoval() {
+      set({ silenceRemoval: null });
+    },
+
+    async deleteMarker(id) {
+      try {
+        await api.deleteMarker(id);
+        set((s) => ({ markers: s.markers.filter((m) => m.id !== id) }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
     onJob(job) {
       const prev = get().jobs[job.id];
       set((s) => ({ jobs: { ...s.jobs, [job.id]: job } }));
@@ -196,8 +278,13 @@ export const useEditor = create<EditorState>((set, get) => {
         if (job.type === 'transcribe') {
           void get().refreshFull();
           get().toast('success', 'Subtitles generated');
-        } else {
+        } else if (job.type === 'silence') {
+          void get().refreshMarkers();
+          get().toast('success', 'Silence analysis complete');
+        } else if (job.type === 'export') {
           get().toast('success', 'Export complete');
+        } else {
+          get().toast('success', `${job.type} complete`);
         }
       }
       if (prev?.status !== 'error' && job.status === 'error') {

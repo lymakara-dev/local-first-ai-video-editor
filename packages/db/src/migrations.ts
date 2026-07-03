@@ -60,4 +60,37 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_clips_track ON clips(track_id);
   CREATE INDEX idx_jobs_project ON jobs(project_id);
   `,
+  `
+  CREATE TABLE markers (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    asset_id TEXT REFERENCES assets(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('silence','scene','highlight','chapter')),
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    label TEXT,
+    data_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_markers_project_kind ON markers(project_id, kind);
+  CREATE INDEX idx_markers_asset ON markers(asset_id);
+
+  -- Rebuild jobs without the type CHECK; the Zod enum is the validator now.
+  CREATE TABLE jobs_new (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('queued','running','done','error','cancelled')),
+    progress REAL NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  INSERT INTO jobs_new SELECT * FROM jobs;
+  DROP TABLE jobs;
+  ALTER TABLE jobs_new RENAME TO jobs;
+  CREATE INDEX idx_jobs_project ON jobs(project_id);
+  `,
 ];

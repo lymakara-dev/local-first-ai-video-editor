@@ -171,6 +171,21 @@ body,
   font-family: inherit;
 }
 
+/* Silence removal banner */
+.silence-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-2);
+  background: color-mix(in srgb, var(--danger) 12%, var(--bg-1));
+  font-size: var(--text-sm);
+}
+.silence-banner span {
+  flex: 1;
+}
+
 /* Timeline */
 .editor__timeline {
   height: 250px;

@@ -45,6 +45,11 @@ function Editor() {
   const redo = useEditor((s) => s.redo);
   const canUndo = useEditor((s) => s.canUndo);
   const canRedo = useEditor((s) => s.canRedo);
+  const showSilence = useEditor((s) => s.showSilence);
+  const toggleShowSilence = useEditor((s) => s.toggleShowSilence);
+  const silenceRemoval = useEditor((s) => s.silenceRemoval);
+  const acceptSilenceRemoval = useEditor((s) => s.acceptSilenceRemoval);
+  const cancelSilenceRemoval = useEditor((s) => s.cancelSilenceRemoval);
   const [exportOpen, setExportOpen] = useState(false);
 
   // Global keyboard shortcuts
@@ -109,6 +114,13 @@ function Editor() {
             🧲
           </IconButton>
           <IconButton
+            label="Toggle silence overlays"
+            active={showSilence}
+            onClick={toggleShowSilence}
+          >
+            🔇
+          </IconButton>
+          <IconButton
             label={playing ? 'Pause (Space)' : 'Play (Space)'}
             onClick={() => setPlaying(!playing)}
           >
@@ -129,6 +141,22 @@ function Editor() {
         <PreviewPlayer />
         <Inspector />
       </div>
+
+      {silenceRemoval && (
+        <div className="silence-banner">
+          <span>
+            Remove {silenceRemoval.ranges.length} silent region
+            {silenceRemoval.ranges.length === 1 ? '' : 's'} (
+            {(silenceRemoval.totalMs / 1000).toFixed(1)}s) from the timeline?
+          </span>
+          <Button variant="primary" onClick={acceptSilenceRemoval}>
+            Accept
+          </Button>
+          <Button variant="ghost" onClick={cancelSilenceRemoval}>
+            Cancel
+          </Button>
+        </div>
+      )}
 
       <div className="editor__timeline">
         <TimelineCanvas />

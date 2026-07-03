@@ -2,8 +2,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Asset, Clip, Timeline, Track } from '@lfve/core';
-import { AssetRepo, JobRepo, ProjectRepo, TimelineRepo, openDatabase } from './index.js';
+import type { Asset, Clip, Marker, Timeline, Track } from '@lfve/core';
+import {
+  AssetRepo,
+  JobRepo,
+  MarkerRepo,
+  ProjectRepo,
+  TimelineRepo,
+  openDatabase,
+} from './index.js';
+import { MIGRATIONS } from './migrations.js';
+import BetterSqlite3 from 'better-sqlite3';
 import type Database from 'better-sqlite3';
 
 let dir: string;
@@ -12,6 +21,7 @@ let projects: ProjectRepo;
 let assets: AssetRepo;
 let timelines: TimelineRepo;
 let jobs: JobRepo;
+let markers: MarkerRepo;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'lfve-db-'));
@@ -20,6 +30,7 @@ beforeEach(() => {
   assets = new AssetRepo(db);
   timelines = new TimelineRepo(db);
   jobs = new JobRepo(db);
+  markers = new MarkerRepo(db);
 });
 
 afterEach(() => {
@@ -107,6 +118,109 @@ describe('JobRepo', () => {
     expect(j?.status).toBe('running');
     expect(j?.progress).toBe(0.5);
     expect(jobs.listByProject(p.id)).toHaveLength(1);
+  });
+});
+
+function makeMarker(id: string, projectId: string, over: Partial<Marker> = {}): Marker {
+  const now = Date.now();
+  return {
+    id, projectId, assetId: null, kind: 'silence', startMs: 100, endMs: 500,
+    label: null, dataJson: '{}', createdAt: now, updatedAt: now, ...over,
+  };
+}
+
+describe('MarkerRepo', () => {
+  it('inserts many, lists with kind/asset filters ordered by start', () => {
+    const p = projects.create('P');
+    assets.insert({
+      id: 'a1', projectId: p.id, kind: 'video', srcPath: '/x.mp4', durationMs: 1,
+      width: null, height: null, fps: null, codecJson: '{}', thumbnailPath: null,
+      createdAt: Date.now(),
+    });
+    markers.insertMany([
+      makeMarker('m2', p.id, { assetId: 'a1', startMs: 900, endMs: 1200 }),
+      makeMarker('m1', p.id, { assetId: 'a1', startMs: 100, endMs: 500 }),
+      makeMarker('m3', p.id, { kind: 'chapter', startMs: 0, endMs: 0, label: 'Intro' }),
+    ]);
+    expect(markers.list(p.id).map((m) => m.id)).toEqual(['m3', 'm1', 'm2']);
+    expect(markers.list(p.id, { kind: 'silence' }).map((m) => m.id)).toEqual(['m1', 'm2']);
+    expect(markers.list(p.id, { assetId: 'a1' })).toHaveLength(2);
+    expect(markers.list(p.id, { kind: 'chapter' })[0]?.label).toBe('Intro');
+  });
+
+  it('patches label and times, deletes single markers', () => {
+    const p = projects.create('P');
+    markers.insertMany([makeMarker('m1', p.id)]);
+    markers.patch('m1', { label: 'quiet', startMs: 50 });
+    const m = markers.get('m1');
+    expect(m?.label).toBe('quiet');
+    expect(m?.startMs).toBe(50);
+    expect(m?.endMs).toBe(500);
+    markers.delete('m1');
+    expect(markers.get('m1')).toBeNull();
+  });
+
+  it('deleteWhere clears a kind scoped to an asset for re-analysis', () => {
+    const p = projects.create('P');
+    assets.insert({
+      id: 'a1', projectId: p.id, kind: 'audio', srcPath: '/x.wav', durationMs: 1,
+      width: null, height: null, fps: null, codecJson: '{}', thumbnailPath: null,
+      createdAt: Date.now(),
+    });
+    markers.insertMany([
+      makeMarker('m1', p.id, { assetId: 'a1' }),
+      makeMarker('m2', p.id, { assetId: 'a1', kind: 'scene' }),
+      makeMarker('m3', p.id, { kind: 'chapter' }),
+    ]);
+    markers.deleteWhere(p.id, 'silence', 'a1');
+    expect(markers.list(p.id).map((m) => m.id).sort()).toEqual(['m2', 'm3']);
+  });
+
+  it('cascades on project and asset delete', () => {
+    const p = projects.create('P');
+    assets.insert({
+      id: 'a1', projectId: p.id, kind: 'audio', srcPath: '/x.wav', durationMs: 1,
+      width: null, height: null, fps: null, codecJson: '{}', thumbnailPath: null,
+      createdAt: Date.now(),
+    });
+    markers.insertMany([
+      makeMarker('m1', p.id, { assetId: 'a1' }),
+      makeMarker('m2', p.id, { kind: 'chapter' }),
+    ]);
+    assets.delete('a1');
+    expect(markers.list(p.id).map((m) => m.id)).toEqual(['m2']);
+    projects.delete(p.id);
+    expect(markers.list(p.id)).toEqual([]);
+  });
+});
+
+describe('migration 002', () => {
+  it('upgrades a v1 database preserving jobs and allowing new job types', () => {
+    const file = path.join(dir, 'v1.db');
+    const raw = new BetterSqlite3(file);
+    raw.pragma('journal_mode = WAL');
+    raw.exec(MIGRATIONS[0]!);
+    raw.pragma('user_version = 1');
+    raw.prepare(
+      `INSERT INTO projects (id, name, created_at, updated_at, settings_json) VALUES ('p1','P',1,1,'{}')`,
+    ).run();
+    raw.prepare(
+      `INSERT INTO jobs (id, project_id, type, status, progress, payload_json, created_at, updated_at)
+       VALUES ('j1','p1','export','done',1,'{}',1,1)`,
+    ).run();
+    raw.close();
+
+    const upgraded = openDatabase(file);
+    const j = new JobRepo(upgraded);
+    expect(j.get('j1')?.type).toBe('export');
+    j.create({
+      id: 'j2', projectId: 'p1', type: 'silence', status: 'queued', progress: 0,
+      payloadJson: '{}', error: null, createdAt: Date.now(), updatedAt: Date.now(),
+    });
+    expect(j.get('j2')?.type).toBe('silence');
+    new MarkerRepo(upgraded).insertMany([makeMarker('m1', 'p1')]);
+    expect(new MarkerRepo(upgraded).list('p1')).toHaveLength(1);
+    upgraded.close();
   });
 });
 

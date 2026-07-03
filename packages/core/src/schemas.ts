@@ -62,10 +62,39 @@ export const ExportSettingsSchema = z.object({
 });
 export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
 
+export const MarkerKindSchema = z.enum(['silence', 'scene', 'highlight', 'chapter']);
+export type MarkerKind = z.infer<typeof MarkerKindSchema>;
+
+/**
+ * Markers with an assetId store asset-relative times (analysis results);
+ * markers without store timeline-relative times (chapters).
+ */
+export const MarkerSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  assetId: z.string().nullable(),
+  kind: MarkerKindSchema,
+  startMs: z.number().int().nonnegative(),
+  endMs: z.number().int().nonnegative(),
+  label: z.string().nullable(),
+  dataJson: z.string(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type Marker = z.infer<typeof MarkerSchema>;
+
 export const JobSchema = z.object({
   id: z.string(),
   projectId: z.string(),
-  type: z.enum(['transcribe', 'export']),
+  type: z.enum([
+    'transcribe',
+    'export',
+    'silence',
+    'scenes',
+    'highlights',
+    'chapters',
+    'metadata',
+  ]),
   status: z.enum(['queued', 'running', 'done', 'error', 'cancelled']),
   progress: z.number(),
   payloadJson: z.string(),
