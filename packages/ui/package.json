@@ -7,9 +7,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./tokens.css": "./src/tokens.css",
+    "./ui.css": "./src/ui.css"
   },
   "scripts": {
     "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "react": "^19.2.7"
+  },
+  "peerDependencies": {
+    "react": ">=19"
   }
 }
