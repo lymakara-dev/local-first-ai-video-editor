@@ -1,0 +1,84 @@
+# AI-Assisted Editing Milestone — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Features are built strictly in order; each is completed and verified before the next begins. Feature 1 is fully detailed below; Features 2–7 are planned at task level and get detailed the same way when their turn comes (one plan doc, updated per feature).
+
+**Goal:** Extend the existing MVP into an AI-assisted editing pipeline: import → analyze (silence/scenes/highlights) → transcript → captions → chapters → metadata → timeline → export, all offline.
+
+**Architecture (extension, not rewrite):** New analysis functions live in `@lfve/video` / `@lfve/ai`; results persist as **markers** (new table) via `@lfve/db`; long-running work goes through the existing `JobsService` runner + WS gateway; edits reach the timeline as pure ops in `@lfve/core` applied through the existing renderer command/undo system.
+
+**Conventions carried over:** ms integers, UUID strings, Zod at boundaries, snake_case DB / camelCase TS, repos as classes, controllers thin + services, canvas timeline, `pnpm check` green per feature, conventional commits.
+
+## Global decisions
+
+- **Markers table (migration 002)** is shared by silence/scene/highlight/chapter features: `markers(id, project_id FK cascade, asset_id FK cascade nullable, kind CHECK in (silence,scene,highlight,chapter), start_ms, end_ms, label, data_json, created_at, updated_at)` + indexes on (project_id, kind) and (asset_id). Convention: markers **with** `asset_id` store asset-relative times (analysis results); markers **without** store timeline-relative times (chapters).
+- **Jobs table** rebuilt in migration 002 to drop the type CHECK (new types: silence, scenes, highlights, chapters, metadata). Zod enum is the validator. Job runner gains `GET /projects/:id/jobs` history and `POST /jobs/:id/retry`. Pause is deferred (ffmpeg SIGSTOP is feasible; Whisper worker pause is not) — documented limitation.
+- **Swagger** added once (`@nestjs/swagger`, served at `/docs`) and annotated per feature.
+- Silence/scene analysis = ffmpeg only (no Python dep, keeps local-first install simple).
+
+---
+
+## FEATURE 1 — Silence Detection Engine (detailed)
+
+**Files:**
+- Create: `packages/video/src/silence.ts` (+ test), `packages/core/src/ranges.ts` (+ test), `apps/server/src/markers/markers.controller.ts`, `apps/server/src/analysis/analysis.controller.ts`, `apps/web/src/panels/SilenceDialog.tsx`
+- Modify: `packages/core/src/schemas.ts` (MarkerSchema, job type enum), `packages/db/src/migrations.ts` (append 002), `packages/db/src/repositories.ts` (MarkerRepo), `apps/server/src/jobs/jobs.service.ts` (startSilence, retry), `apps/server/src/jobs/jobs.controller.ts` (jobs list, retry), `apps/server/src/app.module.ts`, `apps/server/src/main.ts` (swagger), `apps/web/src/store.ts` (markers state), `apps/web/src/api.ts`, `apps/web/src/timeline/TimelineCanvas.tsx` (silence overlays), `apps/web/src/panels/MediaLibrary.tsx` (detect button), `apps/web/src/App.tsx` (toggle + removal banner)
+- Test: `packages/video/src/silence.test.ts`, `packages/core/src/ranges.test.ts`, extend `packages/db/src/repositories.test.ts`, `apps/server/test/analysis.e2e.test.ts`
+- Docs: `docs/features/silence-detection.md`
+
+**Interfaces:**
+
+```ts
+// @lfve/video
+export interface SilenceRange { startMs: number; endMs: number; durationMs: number; confidence: number }
+export interface SilenceOptions { thresholdDb?: number /* default -35 */; minDurationMs?: number /* default 400 */ }
+export function parseSilenceDetect(stderr: string): SilenceRange[]; // pure, confidence = min(1, duration/1600ms)
+export async function detectSilence(src: string, opts?: SilenceOptions): Promise<SilenceRange[]>; // ffmpeg -af silencedetect=noise=<t>dB:d=<d> -f null -
+
+// @lfve/core
+export const MarkerSchema: z.ZodObject<...>; // as table above
+export interface MsRange { startMs: number; endMs: number }
+export function assetRangesToTimelineRanges(t: Timeline, assetId: string, ranges: MsRange[]): MsRange[]; // maps through video+audio clips via inMs
+export function rippleDeleteRanges(t: Timeline, ranges: MsRange[]): Timeline; // cuts ranges out of ALL tracks, splits clips as needed, shifts later clips left; pure + undoable via command system
+
+// server
+POST /projects/:id/analyze/silence {assetId, thresholdDb?, minDurationMs?} -> {jobId}   // job type 'silence'
+GET  /projects/:id/markers?kind=&assetId= -> Marker[]
+PATCH /markers/:id {label?, startMs?, endMs?} ; DELETE /markers/:id
+GET  /projects/:id/jobs -> Job[] ; POST /jobs/:id/retry -> {jobId}
+// silence job: probe asset -> detectSilence -> replace markers(kind=silence, asset) -> done
+```
+
+**Frontend flow:** Library row gains a 🔇 "Detect silence" button → SilenceDialog (threshold dB slider −60..−10, min duration input, run button, live job progress, error state, "no silences found" empty state). Timeline draws silence markers as red translucent overlays inside clips of that asset (toggleable via toolbar 🔇 icon). "Remove silences" enters preview mode (banner: n regions / total seconds, Accept / Cancel); Accept = one undoable command `rippleDeleteRanges(assetRangesToTimelineRanges(...paddingMs shrink))`.
+
+**Steps (TDD):**
+1. [ ] Write `ranges.test.ts` (mapping through trimmed clips; ripple across tracks; clip split at range boundary; subtitle clips shift too) → fail → implement `ranges.ts` → pass.
+2. [ ] Write `silence.test.ts` (parse fixture stderr text; real ffmpeg run on generated tone-silence-tone wav asserts ~1 region at ~2s) → fail → implement → pass.
+3. [ ] Migration 002 + MarkerRepo + repo tests (insertMany/list/patch/delete/cascade; migration upgrades a v1 DB) → pass.
+4. [ ] Server: markers + analysis controllers, jobs list/retry, swagger bootstrap; `analysis.e2e.test.ts` drives a real silence job on a fixture and asserts markers → pass.
+5. [ ] Frontend: api/store/canvas/dialog/banner wiring; manual verify via dev stack.
+6. [ ] Docs + `pnpm check` + commit.
+
+---
+
+## FEATURE 2 — Scene Detection (task level)
+ffmpeg `select=gt(scene,th)` + showinfo → `detectScenes(src, {threshold=0.3, minSceneMs})` in `@lfve/video`; thumbnails per scene via existing `generateThumbnail`; markers kind=scene (asset-relative, dataJson: {score, thumbnailPath}); job type 'scenes'; endpoints under `/analyze/scenes`; UI: Scenes sidebar panel (virtualized list, thumbnail, click-to-jump, rename via PATCH label, merge = delete boundary marker, split = add marker at playhead); timeline tick marks.
+
+## FEATURE 3 — Highlight Detection (task level)
+`@lfve/ai` scoring: windowed audio RMS (ffmpeg astats), scene-change density (F2 markers), speech/subtitle density (F4 transcript), motion proxy (scene scores). Weighted score per window → top-N merged regions with reason strings. Markers kind=highlight (dataJson {score, reasons[]}). "Export highlights only" = rippleDeleteRanges inverse (keep ranges) then normal export. Face presence: deferred (documented) — needs a vision model; hook left in scorer.
+
+## FEATURE 4 — Transcript Timeline (task level)
+Extend whisper worker with `return_timestamps:'word'`; new `transcripts` table (migration 003: id, project_id, asset_id, language, segments_json, words_json, audit) + TranscriptRepo; transcribe job also persists transcript; endpoints GET/PATCH `/projects/:id/transcript/:assetId`, exports `.srt/.vtt/.txt`; UI: Transcript panel — clickable words seek timeline, inline edit (undoable, syncs subtitle clips), search + replace-all.
+
+## FEATURE 5 — Caption System (task level)
+`clips.style_json` (migration 004) + CaptionStyle zod schema (font, size, colors, stroke, shadow, background, align, position, safe-area, animation: none|fade|pop|scale|karaoke|word|line, template presets); preview overlay renders styled/animated captions (CSS keyframes; karaoke uses word timestamps); export switches SRT→**ASS** builder in `@lfve/video` (styles + \k karaoke tags) burned via existing subtitles filter; Caption editor panel in Inspector for subtitle clips.
+
+## FEATURE 6 — Auto Chapter Generation (task level)
+Heuristic generator in `@lfve/ai`: candidate boundaries = scene markers ∩ long transcript pauses / sentence starts; min chapter length; titles = leading sentence keywords. Markers kind=chapter (timeline-relative, label=title). Job 'chapters'; UI chapter strip on ruler + editable list panel; export YouTube-format `chapters.txt` + JSON.
+
+## FEATURE 7 — AI Metadata Generator (task level)
+`@lfve/ai` metadata: keywords/tags via TF scoring over transcript; title/summary/hook/CTA via local flan-t5-small (transformers.js, cached like whisper) with heuristic fallback when model absent; `metadata` stored in `projects.settings_json` (no schema change); job 'metadata'; endpoints generate/regenerate; UI metadata panel with per-field regenerate + manual edit.
+
+---
+
+## Definition of done per feature
+`pnpm check` green (unit + e2e), dev-stack manual verification of the UI flow, docs page written, conventional commit. After each feature: report files created/modified, DB changes, endpoints, UI changes, test results, tech debt.
