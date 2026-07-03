@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.db
+*.db-wal
+*.db-shm
+models/
+exports/
+.vite/
+coverage/
+.DS_Store
