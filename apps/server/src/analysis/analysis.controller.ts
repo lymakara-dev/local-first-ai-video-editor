@@ -22,6 +22,11 @@ const HighlightsBody = z.object({
   topN: z.number().int().positive().max(50).optional(),
 });
 
+const ChaptersBody = z.object({
+  minChapterMs: z.number().int().positive().optional(),
+  maxChapters: z.number().int().positive().max(100).optional(),
+});
+
 @ApiTags('analysis')
 @Controller()
 export class AnalysisController {
@@ -54,6 +59,16 @@ export class AnalysisController {
     @Body(new ZodPipe(HighlightsBody)) body: z.infer<typeof HighlightsBody>,
   ) {
     const job = this.jobs.startHighlights(projectId, body);
+    return { jobId: job.id };
+  }
+
+  @Post('projects/:id/analyze/chapters')
+  @ApiOperation({ summary: 'Generate chapter markers from scenes and transcript pauses' })
+  chapters(
+    @Param('id') projectId: string,
+    @Body(new ZodPipe(ChaptersBody)) body: z.infer<typeof ChaptersBody>,
+  ) {
+    const job = this.jobs.startChapters(projectId, body);
     return { jobId: job.id };
   }
 }

@@ -65,6 +65,8 @@ export interface EditorState {
   analyzeHighlights(assetId: string, opts?: { windowMs?: number; topN?: number }): Promise<void>;
   keepOnlyHighlights(assetId: string): void;
   toggleShowHighlights(): void;
+  analyzeChapters(opts?: { minChapterMs?: number; maxChapters?: number }): Promise<void>;
+  addChapterAtPlayhead(): Promise<void>;
   loadTranscript(assetId: string): Promise<void>;
   editTranscriptSegment(assetId: string, index: number, text: string): Promise<void>;
   replaceInTranscript(assetId: string, find: string, replace: string): Promise<void>;
@@ -292,6 +294,33 @@ export const useEditor = create<EditorState>((set, get) => {
       set((s) => ({ showHighlights: !s.showHighlights }));
     },
 
+    async analyzeChapters(opts = {}) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        await api.startChaptersAnalysis(project.id, opts);
+        get().toast('info', 'Chapter generation started');
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async addChapterAtPlayhead() {
+      const { project, playheadMs } = get();
+      if (!project) return;
+      try {
+        const marker = await api.createMarker(project.id, {
+          kind: 'chapter',
+          startMs: Math.round(playheadMs),
+          endMs: Math.round(playheadMs),
+          label: 'New chapter',
+        });
+        set((s) => ({ markers: [...s.markers, marker] }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
     async loadTranscript(assetId) {
       const { project } = get();
       if (!project) return;
@@ -450,16 +479,20 @@ export const useEditor = create<EditorState>((set, get) => {
           const payload = JSON.parse(job.payloadJson) as { assetId?: string };
           if (payload.assetId) void get().loadTranscript(payload.assetId);
           get().toast('success', 'Subtitles generated');
-        } else if (job.type === 'silence' || job.type === 'scenes' || job.type === 'highlights') {
+        } else if (
+          job.type === 'silence' ||
+          job.type === 'scenes' ||
+          job.type === 'highlights' ||
+          job.type === 'chapters'
+        ) {
           void get().refreshMarkers();
-          get().toast(
-            'success',
-            job.type === 'silence'
-              ? 'Silence analysis complete'
-              : job.type === 'scenes'
-                ? 'Scene detection complete'
-                : 'Highlight detection complete',
-          );
+          const label = {
+            silence: 'Silence analysis',
+            scenes: 'Scene detection',
+            highlights: 'Highlight detection',
+            chapters: 'Chapter generation',
+          }[job.type];
+          get().toast('success', `${label} complete`);
         } else if (job.type === 'export') {
           get().toast('success', 'Export complete');
         } else {

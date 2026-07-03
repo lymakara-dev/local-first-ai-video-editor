@@ -110,6 +110,16 @@ export const startHighlightsAnalysis = (
     method: 'POST',
     body: JSON.stringify({ assetId, ...opts }),
   });
+export const startChaptersAnalysis = (
+  projectId: string,
+  opts: { minChapterMs?: number; maxChapters?: number } = {},
+) =>
+  req<{ jobId: string }>(`/projects/${projectId}/analyze/chapters`, {
+    method: 'POST',
+    body: JSON.stringify(opts),
+  });
+export const chaptersExportUrl = (projectId: string, format: 'txt' | 'json') =>
+  `${BASE}/projects/${projectId}/chapters/export?format=${format}`;
 export const createMarker = (
   projectId: string,
   marker: {

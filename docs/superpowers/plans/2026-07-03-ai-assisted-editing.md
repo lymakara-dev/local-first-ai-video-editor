@@ -116,8 +116,13 @@ Job: rms + scene markers (F2, if any) + speech (subtitle clips projected into as
 
 **Steps:** 1. Schema + presets. 2. Migration 004 + repo round-trip TDD. 3. buildAss TDD. 4. Export wiring. 5. Preview + editor UI. 6. Docs + check + commit.
 
-## FEATURE 6 — Auto Chapter Generation (task level)
-Heuristic generator in `@lfve/ai`: candidate boundaries = scene markers ∩ long transcript pauses / sentence starts; min chapter length; titles = leading sentence keywords. Markers kind=chapter (timeline-relative, label=title). Job 'chapters'; UI chapter strip on ruler + editable list panel; export YouTube-format `chapters.txt` + JSON.
+## FEATURE 6 — Auto Chapter Generation (detailed)
+
+**Files:** Create `packages/ai/src/chapters.ts` (+test), `apps/web/src/panels/ChaptersPanel.tsx`. Modify: jobs.service (startChapters + retry), analysis.controller (`POST /analyze/chapters {minChapterMs?, maxChapters?}`), new `GET /projects/:id/chapters/export?format=txt|json` (txt = YouTube "0:00 Title" lines) on markers controller, TimelineCanvas ruler chapter flags, web api/store/App. Docs: `docs/features/auto-chapters.md`.
+
+**Heuristic (`generateChapters({durationMs, sceneBoundaries, segments, minChapterMs=30000, maxChapters=20, pauseMs=1500})`):** chapter at 0 always; candidates = transcript segment starts preceded by a pause ≥ pauseMs **or** within 500ms of a scene boundary (scene boundaries alone when no transcript); enforce minChapterMs spacing and maxChapters; title = first ≤6 words (≤40 chars) of the first segment at/after the boundary, else "Chapter n". Chapter markers are timeline-relative points (assetId null, label = title). Job maps scene markers into timeline time through clips; transcript times pass through (MVP placement).
+
+**Steps:** 1. generateChapters TDD. 2. Job + endpoints + e2e (seed transcript via PATCH, no whisper). 3. UI panel (rename/delete/add-at-playhead) + ruler flags. 4. Docs + check + commit.
 
 ## FEATURE 7 — AI Metadata Generator (task level)
 `@lfve/ai` metadata: keywords/tags via TF scoring over transcript; title/summary/hook/CTA via local flan-t5-small (transformers.js, cached like whisper) with heuristic fallback when model absent; `metadata` stored in `projects.settings_json` (no schema change); job 'metadata'; endpoints generate/regenerate; UI metadata panel with per-field regenerate + manual edit.

@@ -21,9 +21,11 @@ import {
 } from '@lfve/video';
 import {
   DEFAULT_WHISPER_MODEL,
+  generateChapters,
   scoreHighlights,
   segmentsToSubtitleClips,
   transcribeWav,
+  type ChapterSegment,
 } from '@lfve/ai';
 import { PATHS, type DataPaths } from '../paths.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -51,6 +53,11 @@ export interface HighlightsRequest {
   assetId: string;
   windowMs?: number;
   topN?: number;
+}
+
+export interface ChaptersRequest {
+  minChapterMs?: number;
+  maxChapters?: number;
 }
 
 @Injectable()
@@ -103,6 +110,8 @@ export class JobsService {
         return this.startScenes(old.projectId, payload as ScenesRequest);
       case 'highlights':
         return this.startHighlights(old.projectId, payload as HighlightsRequest);
+      case 'chapters':
+        return this.startChapters(old.projectId, payload as ChaptersRequest);
       default:
         throw new BadRequestException(`Job type ${old.type} cannot be retried`);
     }
@@ -226,6 +235,54 @@ export class JobsService {
         updatedAt: now,
       }));
       this.markers.deleteWhere(projectId, 'highlight', asset.id);
+      this.markers.insertMany(rows);
+    });
+  }
+
+  startChapters(projectId: string, req: ChaptersRequest): Job {
+    this.projects.mustGet(projectId);
+    return this.enqueue(projectId, 'chapters', req, async (job) => {
+      const timeline = this.timelines.load(projectId);
+
+      // Scene boundaries mapped from asset time to timeline time through clips.
+      const sceneBoundaries: number[] = [];
+      for (const m of this.markers.list(projectId, { kind: 'scene' })) {
+        if (!m.assetId) continue;
+        for (const clip of timeline.clips) {
+          if (clip.assetId !== m.assetId) continue;
+          if (m.startMs >= clip.inMs && m.startMs < clip.inMs + clip.durationMs) {
+            sceneBoundaries.push(clip.startMs + (m.startMs - clip.inMs));
+          }
+        }
+      }
+
+      const segments: ChapterSegment[] = this.transcripts
+        .listByProject(projectId)
+        .flatMap((t) => JSON.parse(t.segmentsJson) as ChapterSegment[]);
+
+      const chapters = generateChapters({
+        durationMs: timelineDurationMs(timeline),
+        sceneBoundaries,
+        segments,
+        minChapterMs: req.minChapterMs,
+        maxChapters: req.maxChapters,
+      });
+      this.update(job.id, { progress: 0.8 });
+
+      const now = Date.now();
+      const rows: Marker[] = chapters.map((c) => ({
+        id: crypto.randomUUID(),
+        projectId,
+        assetId: null,
+        kind: 'chapter',
+        startMs: c.startMs,
+        endMs: c.startMs,
+        label: c.title,
+        dataJson: '{}',
+        createdAt: now,
+        updatedAt: now,
+      }));
+      this.markers.deleteWhere(projectId, 'chapter');
       this.markers.insertMany(rows);
     });
   }

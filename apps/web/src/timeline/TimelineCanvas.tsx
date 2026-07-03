@@ -377,6 +377,26 @@ export function TimelineCanvas() {
       ctx.fillText(track.kind, 10, y + 36);
     });
 
+    // Chapter flags on the ruler (timeline-relative markers).
+    for (const m of markers) {
+      if (m.kind !== 'chapter') continue;
+      const cx = HEADER_W + msToPx(m.startMs) - scrollLeft;
+      if (cx < HEADER_W || cx > size.w) continue;
+      ctx.fillStyle = colors.accent;
+      ctx.fillRect(cx, 0, 1.5, RULER_H);
+      ctx.beginPath();
+      ctx.moveTo(cx, 2);
+      ctx.lineTo(cx + 9, 6);
+      ctx.lineTo(cx, 10);
+      ctx.closePath();
+      ctx.fill();
+      if (m.label) {
+        ctx.fillStyle = colors.textDim;
+        ctx.font = '9px sans-serif';
+        ctx.fillText(m.label.slice(0, 18), cx + 11, 9);
+      }
+    }
+
     // Pending silence-removal ranges span all tracks as hatched columns.
     if (silenceRemoval) {
       for (const r of silenceRemoval.ranges) {

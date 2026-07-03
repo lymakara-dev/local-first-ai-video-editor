@@ -99,3 +99,83 @@ describe('transcripts API', () => {
       .expect(400);
   }, 30000);
 });
+
+describe('chapters API', () => {
+  it('generates chapter markers from a seeded transcript and exports YouTube txt', async () => {
+    const http = app.getHttpServer();
+    const proj = await request(http).post('/projects').send({ name: 'C' }).expect(201);
+    const projectId = proj.body.id as string;
+    const imported = await request(http)
+      .post(`/projects/${projectId}/assets`)
+      .send({ srcPath: fixtureWav })
+      .expect(201);
+    const assetId = imported.body.id as string;
+
+    // put a clip on the timeline so the timeline has a duration
+    const full = await request(http).get(`/projects/${projectId}/full`).expect(200);
+    const audioTrack = full.body.timeline.tracks.find(
+      (t: { kind: string }) => t.kind === 'audio',
+    );
+    await request(http)
+      .put(`/projects/${projectId}/timeline`)
+      .send({
+        timeline: {
+          ...full.body.timeline,
+          clips: [
+            {
+              id: crypto.randomUUID(),
+              trackId: audioTrack.id,
+              assetId,
+              startMs: 0,
+              durationMs: 120000,
+              inMs: 0,
+              text: null,
+            },
+          ],
+        },
+      })
+      .expect(204);
+
+    await request(http)
+      .patch(`/projects/${projectId}/transcript/${assetId}`)
+      .send({
+        segments: [
+          { startMs: 0, endMs: 10000, text: 'Welcome to the demo everyone.' },
+          { startMs: 11000, endMs: 30000, text: 'Still the introduction here.' },
+          { startMs: 45000, endMs: 70000, text: 'Second topic starts after a pause.' },
+        ],
+      })
+      .expect(200);
+
+    const started = await request(http)
+      .post(`/projects/${projectId}/analyze/chapters`)
+      .send({ minChapterMs: 10000 })
+      .expect(201);
+    const res = await request(http).get(`/jobs/${started.body.jobId}`);
+    expect(res.status).toBe(200);
+    for (let i = 0; i < 100; i++) {
+      const j = await request(http).get(`/jobs/${started.body.jobId}`).expect(200);
+      if (j.body.status === 'done') break;
+      if (j.body.status === 'error') throw new Error(j.body.error);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    const markers = await request(http)
+      .get(`/projects/${projectId}/markers?kind=chapter`)
+      .expect(200);
+    expect(markers.body.map((m: { startMs: number }) => m.startMs)).toEqual([0, 45000]);
+    expect(markers.body[0].label).toContain('Welcome to the demo');
+    expect(markers.body[1].label).toContain('Second topic starts');
+
+    const txt = await request(http)
+      .get(`/projects/${projectId}/chapters/export`)
+      .expect(200);
+    expect(txt.text).toBe(
+      '0:00 Welcome to the demo everyone\n0:45 Second topic starts after a pause\n',
+    );
+    const json = await request(http)
+      .get(`/projects/${projectId}/chapters/export?format=json`)
+      .expect(200);
+    expect(json.body).toHaveLength(2);
+  }, 30000);
+});

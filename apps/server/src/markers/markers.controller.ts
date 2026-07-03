@@ -92,6 +92,40 @@ export class MarkersController {
     createReadStream(thumbnailPath).pipe(res);
   }
 
+  @Get('projects/:id/chapters/export')
+  @ApiOperation({ summary: 'Export chapters as YouTube-format txt or JSON' })
+  exportChapters(
+    @Param('id') projectId: string,
+    @Query('format') format: string | undefined,
+    @Res() res: Response,
+  ) {
+    this.projects.mustGet(projectId);
+    const chapters = this.markers
+      .list(projectId, { kind: 'chapter' })
+      .map((m) => ({ startMs: m.startMs, title: m.label ?? 'Chapter' }));
+    if (format === 'json') {
+      res.setHeader('Content-Disposition', 'attachment; filename="chapters.json"');
+      res.json(chapters);
+      return;
+    }
+    const lines = chapters
+      .map((c) => {
+        const total = Math.floor(c.startMs / 1000);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const stamp =
+          h > 0
+            ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+            : `${m}:${String(s).padStart(2, '0')}`;
+        return `${stamp} ${c.title}`;
+      })
+      .join('\n');
+    res.setHeader('Content-Type', 'text/plain');
+    res.setHeader('Content-Disposition', 'attachment; filename="chapters.txt"');
+    res.send(lines + (lines ? '\n' : ''));
+  }
+
   @Patch('markers/:id')
   @ApiOperation({ summary: 'Update a marker label or time range' })
   patch(

@@ -7,6 +7,7 @@ import { ProjectPicker } from './panels/ProjectPicker.js';
 import { MediaLibrary } from './panels/MediaLibrary.js';
 import { ScenesPanel } from './panels/ScenesPanel.js';
 import { TranscriptPanel } from './panels/TranscriptPanel.js';
+import { ChaptersPanel } from './panels/ChaptersPanel.js';
 import { PreviewPlayer } from './panels/PreviewPlayer.js';
 import { Inspector } from './panels/Inspector.js';
 import { HighlightsPanel } from './panels/HighlightsPanel.js';
@@ -152,6 +153,7 @@ function Editor() {
         <div className="editor__left">
           <MediaLibrary />
           <ScenesPanel />
+          <ChaptersPanel />
         </div>
         <PreviewPlayer />
         <div className="editor__left">
