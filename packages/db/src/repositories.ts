@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { Asset, Clip, Job, Marker, Project, Timeline, Track } from '@lfve/core';
+import type { Asset, Clip, Job, Marker, Project, Timeline, Track, Transcript } from '@lfve/core';
 
 type Row = Record<string, unknown>;
 
@@ -308,6 +308,74 @@ export class MarkerRepo {
         .prepare('DELETE FROM markers WHERE project_id = ? AND kind = ?')
         .run(projectId, kind);
     }
+  }
+}
+
+function rowToTranscript(r: Row): Transcript {
+  return {
+    id: r.id as string,
+    projectId: r.project_id as string,
+    assetId: r.asset_id as string,
+    language: (r.language ?? null) as string | null,
+    segmentsJson: r.segments_json as string,
+    wordsJson: r.words_json as string,
+    createdAt: r.created_at as number,
+    updatedAt: r.updated_at as number,
+  };
+}
+
+export class TranscriptRepo {
+  constructor(private db: Database.Database) {}
+
+  /** Insert or replace the transcript for (project, asset). */
+  upsert(t: Omit<Transcript, 'id' | 'createdAt' | 'updatedAt'>): Transcript {
+    const existing = this.get(t.projectId, t.assetId);
+    const now = Date.now();
+    if (existing) {
+      this.db
+        .prepare(
+          'UPDATE transcripts SET language = ?, segments_json = ?, words_json = ?, updated_at = ? WHERE id = ?',
+        )
+        .run(t.language, t.segmentsJson, t.wordsJson, now, existing.id);
+      return { ...existing, ...t, updatedAt: now };
+    }
+    const row: Transcript = {
+      id: crypto.randomUUID(),
+      ...t,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.db
+      .prepare(
+        `INSERT INTO transcripts (id, project_id, asset_id, language, segments_json, words_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        row.id,
+        row.projectId,
+        row.assetId,
+        row.language,
+        row.segmentsJson,
+        row.wordsJson,
+        row.createdAt,
+        row.updatedAt,
+      );
+    return row;
+  }
+
+  get(projectId: string, assetId: string): Transcript | null {
+    const r = this.db
+      .prepare('SELECT * FROM transcripts WHERE project_id = ? AND asset_id = ?')
+      .get(projectId, assetId) as Row | undefined;
+    return r ? rowToTranscript(r) : null;
+  }
+
+  listByProject(projectId: string): Transcript[] {
+    return (
+      this.db
+        .prepare('SELECT * FROM transcripts WHERE project_id = ? ORDER BY created_at')
+        .all(projectId) as Row[]
+    ).map(rowToTranscript);
   }
 }
 

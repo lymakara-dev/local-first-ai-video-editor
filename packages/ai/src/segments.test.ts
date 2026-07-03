@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segmentsToSubtitleClips } from './segments.js';
+import { segmentsToSubtitleClips, wordsToSegments } from './segments.js';
 import { parseWavToFloat32 } from './wav.js';
 
 describe('segmentsToSubtitleClips', () => {
@@ -75,5 +75,45 @@ describe('parseWavToFloat32', () => {
     expect(audio).toHaveLength(2);
     expect(audio[0]).toBeCloseTo(0.5, 2);
     expect(audio[1]).toBeCloseTo(-1, 2);
+  });
+});
+
+describe('wordsToSegments', () => {
+  const w = (startMs: number, endMs: number, text: string) => ({ startMs, endMs, text });
+
+  it('splits on sentence-ending punctuation', () => {
+    const segs = wordsToSegments([
+      w(0, 300, 'Hello'),
+      w(300, 600, 'world.'),
+      w(700, 1000, 'Next'),
+      w(1000, 1300, 'one.'),
+    ]);
+    expect(segs).toEqual([
+      { startMs: 0, endMs: 600, text: 'Hello world.' },
+      { startMs: 700, endMs: 1300, text: 'Next one.' },
+    ]);
+  });
+
+  it('splits on long pauses', () => {
+    const segs = wordsToSegments(
+      [w(0, 300, 'first'), w(2000, 2300, 'second')],
+      { maxGapMs: 800 },
+    );
+    expect(segs).toHaveLength(2);
+    expect(segs[0]!.text).toBe('first');
+    expect(segs[1]!.startMs).toBe(2000);
+  });
+
+  it('splits when a segment would exceed maxChars', () => {
+    const segs = wordsToSegments(
+      [w(0, 100, 'aaaa'), w(100, 200, 'bbbb'), w(200, 300, 'cccc')],
+      { maxChars: 9 },
+    );
+    expect(segs.map((s) => s.text)).toEqual(['aaaa bbbb', 'cccc']);
+  });
+
+  it('skips empty words and handles empty input', () => {
+    expect(wordsToSegments([])).toEqual([]);
+    expect(wordsToSegments([w(0, 100, '  ')])).toEqual([]);
   });
 });

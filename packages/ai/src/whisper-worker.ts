@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
 import { env, pipeline } from '@huggingface/transformers';
 import { parseWavToFloat32 } from './wav.js';
-import type { TranscriptSegment } from './segments.js';
+import { wordsToSegments } from './segments.js';
+import type { TranscriptSegment, TranscriptWord } from './segments.js';
 
 interface WorkerInput {
   wavPath: string;
@@ -12,7 +13,7 @@ interface WorkerInput {
 
 export type WorkerMessage =
   | { type: 'progress'; progress: number }
-  | { type: 'done'; segments: TranscriptSegment[] }
+  | { type: 'done'; segments: TranscriptSegment[]; words: TranscriptWord[] }
   | { type: 'error'; message: string };
 
 const post = (m: WorkerMessage) => parentPort!.postMessage(m);
@@ -41,16 +42,27 @@ async function main(): Promise<void> {
   const result = (await asr(audio, {
     chunk_length_s: 30,
     stride_length_s: 5,
-    return_timestamps: true,
+    return_timestamps: 'word',
     task: 'transcribe',
   })) as { chunks?: { timestamp: [number, number | null]; text: string }[] };
 
-  const segments: TranscriptSegment[] = (result.chunks ?? []).map((c) => ({
-    startMs: Math.round(c.timestamp[0] * 1000),
-    endMs: Math.round((c.timestamp[1] ?? durationMs / 1000) * 1000),
-    text: c.text,
-  }));
-  post({ type: 'done', segments });
+  const words: TranscriptWord[] = (result.chunks ?? [])
+    .filter((c) => c.text.trim().length > 0)
+    .map((c) => ({
+      startMs: Math.round(c.timestamp[0] * 1000),
+      endMs: Math.round((c.timestamp[1] ?? c.timestamp[0]) * 1000),
+      text: c.text.trim(),
+    }));
+  let segments = wordsToSegments(words);
+  if (segments.length === 0 && (result.chunks?.length ?? 0) > 0) {
+    // Model produced chunk-level timestamps only; use them as segments.
+    segments = (result.chunks ?? []).map((c) => ({
+      startMs: Math.round(c.timestamp[0] * 1000),
+      endMs: Math.round((c.timestamp[1] ?? durationMs / 1000) * 1000),
+      text: c.text,
+    }));
+  }
+  post({ type: 'done', segments, words });
 }
 
 main().catch((err: unknown) => {

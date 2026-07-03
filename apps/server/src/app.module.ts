@@ -10,6 +10,7 @@ import { JobsService } from './jobs/jobs.service.js';
 import { JobsGateway } from './jobs/jobs.gateway.js';
 import { MarkersController } from './markers/markers.controller.js';
 import { AnalysisController } from './analysis/analysis.controller.js';
+import { TranscriptsController } from './transcripts/transcripts.controller.js';
 
 @Module({
   controllers: [
@@ -20,6 +21,7 @@ import { AnalysisController } from './analysis/analysis.controller.js';
     JobsController,
     MarkersController,
     AnalysisController,
+    TranscriptsController,
   ],
   providers: [...dataProviders, ProjectsService, JobsService, JobsGateway],
 })

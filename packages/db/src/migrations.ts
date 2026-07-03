@@ -93,4 +93,18 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE jobs_new RENAME TO jobs;
   CREATE INDEX idx_jobs_project ON jobs(project_id);
   `,
+  `
+  CREATE TABLE transcripts (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    language TEXT,
+    segments_json TEXT NOT NULL DEFAULT '[]',
+    words_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(project_id, asset_id)
+  );
+  CREATE INDEX idx_transcripts_project ON transcripts(project_id);
+  `,
 ];

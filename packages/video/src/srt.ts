@@ -18,3 +18,14 @@ export function segmentsToSrt(segs: SrtSegment[]): string {
     .map((seg, i) => `${i + 1}\n${ts(seg.startMs)} --> ${ts(seg.endMs)}\n${seg.text}\n`)
     .join('\n');
 }
+
+export function segmentsToVtt(segs: SrtSegment[]): string {
+  const body = segs
+    .map((seg) => `${ts(seg.startMs).replace(',', '.')} --> ${ts(seg.endMs).replace(',', '.')}\n${seg.text}\n`)
+    .join('\n');
+  return `WEBVTT\n\n${body}`;
+}
+
+export function segmentsToTxt(segs: SrtSegment[]): string {
+  return segs.map((seg) => seg.text).join('\n') + (segs.length ? '\n' : '');
+}

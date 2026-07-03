@@ -9,6 +9,7 @@ import {
   MarkerRepo,
   ProjectRepo,
   TimelineRepo,
+  TranscriptRepo,
   openDatabase,
 } from './index.js';
 import { MIGRATIONS } from './migrations.js';
@@ -191,6 +192,45 @@ describe('MarkerRepo', () => {
     expect(markers.list(p.id).map((m) => m.id)).toEqual(['m2']);
     projects.delete(p.id);
     expect(markers.list(p.id)).toEqual([]);
+  });
+});
+
+describe('TranscriptRepo', () => {
+  function seedAsset(projectId: string, id = 'a1') {
+    assets.insert({
+      id, projectId, kind: 'audio', srcPath: '/x.wav', durationMs: 1,
+      width: null, height: null, fps: null, codecJson: '{}', thumbnailPath: null,
+      createdAt: Date.now(),
+    });
+  }
+
+  it('upserts one transcript per (project, asset)', () => {
+    const p = projects.create('P');
+    seedAsset(p.id);
+    const transcripts = new TranscriptRepo(db);
+    const first = transcripts.upsert({
+      projectId: p.id, assetId: 'a1', language: 'en',
+      segmentsJson: '[{"startMs":0}]', wordsJson: '[]',
+    });
+    const second = transcripts.upsert({
+      projectId: p.id, assetId: 'a1', language: 'en',
+      segmentsJson: '[{"startMs":5}]', wordsJson: '[{"startMs":5}]',
+    });
+    expect(second.id).toBe(first.id);
+    const loaded = transcripts.get(p.id, 'a1');
+    expect(loaded?.segmentsJson).toBe('[{"startMs":5}]');
+    expect(transcripts.listByProject(p.id)).toHaveLength(1);
+  });
+
+  it('cascades with the asset and project', () => {
+    const p = projects.create('P');
+    seedAsset(p.id);
+    const transcripts = new TranscriptRepo(db);
+    transcripts.upsert({
+      projectId: p.id, assetId: 'a1', language: null, segmentsJson: '[]', wordsJson: '[]',
+    });
+    assets.delete('a1');
+    expect(transcripts.get(p.id, 'a1')).toBeNull();
   });
 });
 

@@ -1,6 +1,11 @@
 import { Worker } from 'node:worker_threads';
-import type { TranscriptSegment } from './segments.js';
+import type { TranscriptSegment, TranscriptWord } from './segments.js';
 import type { WorkerMessage } from './whisper-worker.js';
+
+export interface TranscriptionResult {
+  segments: TranscriptSegment[];
+  words: TranscriptWord[];
+}
 
 /**
  * Transcribe a 16 kHz mono WAV file with Whisper in a worker thread.
@@ -12,7 +17,7 @@ export function transcribeWav(
   modelId: string,
   onProgress: (progress: number) => void,
   signal: AbortSignal,
-): Promise<TranscriptSegment[]> {
+): Promise<TranscriptionResult> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./whisper-worker.js', import.meta.url), {
       workerData: { wavPath, modelsDir, modelId },
@@ -34,7 +39,7 @@ export function transcribeWav(
       else if (m.type === 'done') {
         cleanup();
         void worker.terminate();
-        resolve(m.segments);
+        resolve({ segments: m.segments, words: m.words });
       } else {
         cleanup();
         void worker.terminate();

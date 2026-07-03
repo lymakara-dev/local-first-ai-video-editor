@@ -1,5 +1,14 @@
 import { create } from 'zustand';
-import type { Asset, ExportSettings, Job, Marker, MsRange, Project, Timeline } from '@lfve/core';
+import type {
+  Asset,
+  ExportSettings,
+  Job,
+  Marker,
+  MsRange,
+  Project,
+  Timeline,
+  Transcript,
+} from '@lfve/core';
 import { assetRangesToTimelineRanges, keepOnlyRanges, rippleDeleteRanges } from '@lfve/core';
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
@@ -28,6 +37,7 @@ export interface EditorState {
   showHighlights: boolean;
   /** Pending "remove silences" proposal shown as a banner until accepted. */
   silenceRemoval: { assetId: string; ranges: MsRange[]; totalMs: number } | null;
+  transcripts: Record<string, Transcript>;
 
   refreshProjects(): Promise<void>;
   createProject(name: string): Promise<void>;
@@ -55,6 +65,9 @@ export interface EditorState {
   analyzeHighlights(assetId: string, opts?: { windowMs?: number; topN?: number }): Promise<void>;
   keepOnlyHighlights(assetId: string): void;
   toggleShowHighlights(): void;
+  loadTranscript(assetId: string): Promise<void>;
+  editTranscriptSegment(assetId: string, index: number, text: string): Promise<void>;
+  replaceInTranscript(assetId: string, find: string, replace: string): Promise<void>;
   renameMarker(id: string, label: string): Promise<void>;
   splitSceneAtPlayhead(assetId: string): Promise<void>;
   toggleShowSilence(): void;
@@ -110,6 +123,7 @@ export const useEditor = create<EditorState>((set, get) => {
     showSilence: true,
     showHighlights: true,
     silenceRemoval: null,
+    transcripts: {},
 
     async refreshProjects() {
       set({ projects: await api.listProjects() });
@@ -278,6 +292,75 @@ export const useEditor = create<EditorState>((set, get) => {
       set((s) => ({ showHighlights: !s.showHighlights }));
     },
 
+    async loadTranscript(assetId) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        const t = await api.getTranscript(project.id, assetId);
+        set((s) => ({ transcripts: { ...s.transcripts, [assetId]: t } }));
+      } catch {
+        set((s) => {
+          const next = { ...s.transcripts };
+          delete next[assetId];
+          return { transcripts: next };
+        });
+      }
+    },
+
+    /** Edit one segment's text: persists to the transcript and syncs the matching subtitle clip. */
+    async editTranscriptSegment(assetId, index, text) {
+      const { project, transcripts } = get();
+      const t = transcripts[assetId];
+      if (!project || !t) return;
+      const segments = JSON.parse(t.segmentsJson) as api.TranscriptSegmentDto[];
+      const target = segments[index];
+      if (!target || target.text === text) return;
+      const oldText = target.text;
+      const nextSegments = segments.map((s, i) => (i === index ? { ...s, text } : s));
+      get().applyCommand('Edit transcript', (tl) => ({
+        ...tl,
+        clips: tl.clips.map((c) =>
+          c.text?.trim() === oldText.trim() && c.startMs === target.startMs
+            ? { ...c, text }
+            : c,
+        ),
+      }));
+      try {
+        const updated = await api.patchTranscript(project.id, assetId, {
+          segments: nextSegments,
+        });
+        set((s) => ({ transcripts: { ...s.transcripts, [assetId]: updated } }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    /** Case-sensitive replace-all across segments, words and subtitle clips. One undo step. */
+    async replaceInTranscript(assetId, find, replace) {
+      const { project, transcripts } = get();
+      const t = transcripts[assetId];
+      if (!project || !t || !find) return;
+      const rep = (s: string) => s.split(find).join(replace);
+      const segments = (JSON.parse(t.segmentsJson) as api.TranscriptSegmentDto[]).map(
+        (s) => ({ ...s, text: rep(s.text) }),
+      );
+      const words = (JSON.parse(t.wordsJson) as api.TranscriptSegmentDto[]).map((w) => ({
+        ...w,
+        text: rep(w.text),
+      }));
+      get().applyCommand('Replace in transcript', (tl) => ({
+        ...tl,
+        clips: tl.clips.map((c) => (c.text ? { ...c, text: rep(c.text) } : c)),
+      }));
+      try {
+        const updated = await api.patchTranscript(project.id, assetId, { segments, words });
+        set((s) => ({ transcripts: { ...s.transcripts, [assetId]: updated } }));
+        get().toast('success', `Replaced "${find}" everywhere`);
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
     async renameMarker(id, label) {
       try {
         const updated = await api.patchMarker(id, { label });
@@ -364,6 +447,8 @@ export const useEditor = create<EditorState>((set, get) => {
       if (prev?.status !== 'done' && job.status === 'done') {
         if (job.type === 'transcribe') {
           void get().refreshFull();
+          const payload = JSON.parse(job.payloadJson) as { assetId?: string };
+          if (payload.assetId) void get().loadTranscript(payload.assetId);
           get().toast('success', 'Subtitles generated');
         } else if (job.type === 'silence' || job.type === 'scenes' || job.type === 'highlights') {
           void get().refreshMarkers();

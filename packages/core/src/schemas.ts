@@ -83,6 +83,18 @@ export const MarkerSchema = z.object({
 });
 export type Marker = z.infer<typeof MarkerSchema>;
 
+export const TranscriptSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  assetId: z.string(),
+  language: z.string().nullable(),
+  segmentsJson: z.string(),
+  wordsJson: z.string(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type Transcript = z.infer<typeof TranscriptSchema>;
+
 export const JobSchema = z.object({
   id: z.string(),
   projectId: z.string(),

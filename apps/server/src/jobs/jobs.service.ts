@@ -3,7 +3,7 @@ import path from 'node:path';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Asset, ExportSettings, Job, Marker } from '@lfve/core';
 import { timelineDurationMs, timelineRangesToAssetRanges } from '@lfve/core';
-import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo } from '@lfve/db';
+import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo, TranscriptRepo } from '@lfve/db';
 import {
   buildExportArgs,
   detectScenes,
@@ -58,6 +58,7 @@ export class JobsService {
     private readonly assets: AssetRepo,
     private readonly timelines: TimelineRepo,
     private readonly markers: MarkerRepo,
+    private readonly transcripts: TranscriptRepo,
     private readonly projects: ProjectsService,
     private readonly gateway: JobsGateway,
     @Inject(PATHS) private readonly paths: DataPaths,
@@ -231,13 +232,20 @@ export class JobsService {
     return this.enqueue(projectId, 'transcribe', req, async (job, signal) => {
       const wavPath = path.join(this.paths.tmpDir, `${job.id}.wav`);
       await extractWav16kMono(asset.srcPath, wavPath);
-      const segments = await transcribeWav(
+      const { segments, words } = await transcribeWav(
         wavPath,
         this.paths.modelsDir,
         req.modelId ?? DEFAULT_WHISPER_MODEL,
         (p) => this.update(job.id, { progress: p }),
         signal,
       );
+      this.transcripts.upsert({
+        projectId,
+        assetId: asset.id,
+        language: null,
+        segmentsJson: JSON.stringify(segments),
+        wordsJson: JSON.stringify(words),
+      });
       const clips = segmentsToSubtitleClips(segments, req.trackId);
       const timeline = this.timelines.load(projectId);
       if (!timeline.tracks.some((t) => t.id === req.trackId)) {

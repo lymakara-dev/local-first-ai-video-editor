@@ -6,6 +6,59 @@ export interface TranscriptSegment {
   text: string;
 }
 
+export interface TranscriptWord {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface WordsToSegmentsOptions {
+  /** Start a new segment when the gap to the previous word exceeds this. */
+  maxGapMs?: number;
+  /** Start a new segment when the accumulated text would exceed this length. */
+  maxChars?: number;
+}
+
+/**
+ * Group word-level timestamps into subtitle-sized segments, splitting on
+ * sentence-ending punctuation, long pauses, or length.
+ */
+export function wordsToSegments(
+  words: TranscriptWord[],
+  opts: WordsToSegmentsOptions = {},
+): TranscriptSegment[] {
+  const maxGapMs = opts.maxGapMs ?? 800;
+  const maxChars = opts.maxChars ?? 80;
+  const segments: TranscriptSegment[] = [];
+  let current: TranscriptWord[] = [];
+
+  const flush = () => {
+    if (current.length === 0) return;
+    segments.push({
+      startMs: current[0]!.startMs,
+      endMs: current[current.length - 1]!.endMs,
+      text: current.map((w) => w.text.trim()).join(' ').trim(),
+    });
+    current = [];
+  };
+
+  for (const word of words) {
+    if (word.text.trim().length === 0) continue;
+    const prev = current[current.length - 1];
+    const joined = current.map((w) => w.text.trim()).join(' ');
+    if (
+      prev &&
+      (word.startMs - prev.endMs > maxGapMs || joined.length + word.text.trim().length + 1 > maxChars)
+    ) {
+      flush();
+    }
+    current.push(word);
+    if (/[.?!]$/.test(word.text.trim())) flush();
+  }
+  flush();
+  return segments;
+}
+
 const MIN_SUBTITLE_MS = 200;
 
 /**

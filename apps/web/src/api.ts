@@ -1,4 +1,13 @@
-import type { Asset, ExportSettings, Job, Marker, MarkerKind, Project, Timeline } from '@lfve/core';
+import type {
+  Asset,
+  ExportSettings,
+  Job,
+  Marker,
+  MarkerKind,
+  Project,
+  Timeline,
+  Transcript,
+} from '@lfve/core';
 
 const port = typeof window !== 'undefined' && window.lfve ? window.lfve.serverPort : 5174;
 export const BASE = `http://127.0.0.1:${port}`;
@@ -124,6 +133,32 @@ export const patchMarker = (
 ) => req<Marker>(`/markers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 export const deleteMarker = (id: string) =>
   req<void>(`/markers/${id}`, { method: 'DELETE' });
+
+export interface TranscriptSegmentDto {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+export const getTranscript = (projectId: string, assetId: string) =>
+  req<Transcript>(`/projects/${projectId}/transcript/${assetId}`);
+export const patchTranscript = (
+  projectId: string,
+  assetId: string,
+  patch: {
+    language?: string | null;
+    segments?: TranscriptSegmentDto[];
+    words?: TranscriptSegmentDto[];
+  },
+) =>
+  req<Transcript>(`/projects/${projectId}/transcript/${assetId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+export const transcriptExportUrl = (
+  projectId: string,
+  assetId: string,
+  format: 'srt' | 'vtt' | 'txt',
+) => `${BASE}/projects/${projectId}/transcript/${assetId}/export?format=${format}`;
 
 export const mediaUrl = (assetId: string) => `${BASE}/media/${assetId}`;
 export const thumbnailUrl = (assetId: string) => `${BASE}/media/${assetId}/thumbnail`;

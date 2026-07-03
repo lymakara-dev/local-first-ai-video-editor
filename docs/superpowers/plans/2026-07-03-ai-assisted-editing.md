@@ -100,8 +100,13 @@ Job: rms + scene markers (F2, if any) + speech (subtitle clips projected into as
 
 **Steps:** 1. core range helpers TDD. 2. rms TDD. 3. scorer TDD. 4. server job+endpoint+e2e. 5. UI. 6. Docs + check + commit.
 
-## FEATURE 4 — Transcript Timeline (task level)
-Extend whisper worker with `return_timestamps:'word'`; new `transcripts` table (migration 003: id, project_id, asset_id, language, segments_json, words_json, audit) + TranscriptRepo; transcribe job also persists transcript; endpoints GET/PATCH `/projects/:id/transcript/:assetId`, exports `.srt/.vtt/.txt`; UI: Transcript panel — clickable words seek timeline, inline edit (undoable, syncs subtitle clips), search + replace-all.
+## FEATURE 4 — Transcript Timeline (detailed)
+
+**Files:** Create `apps/server/src/transcripts/transcripts.controller.ts`, `apps/web/src/panels/TranscriptPanel.tsx`. Modify: whisper-worker (`return_timestamps:'word'`, emits words + segments), segments.ts (`TranscriptWord`, pure `wordsToSegments` +test), transcriber (returns {segments, words}), core schemas (TranscriptSchema), db migration 003 + TranscriptRepo (+tests), srt.ts (`segmentsToVtt`, `segmentsToTxt` +tests), jobs.service (transcribe persists transcript), web api/store. Docs: `docs/features/transcript-timeline.md`.
+
+**Decisions:** One transcript per (project, asset) — UNIQUE constraint, upsert. ASR runs once with word timestamps; segments derived by pure `wordsToSegments(words, {maxGapMs=800, maxChars=80})` (split on sentence punctuation / gap / length); falls back to chunk segments with empty words if the model yields no word chunks. `PATCH /projects/:id/transcript/:assetId {language?, segments?, words?}` **upserts** (also = import path). `GET .../export?format=srt|vtt|txt` downloads. Transcript times are asset-relative; UI seeks via clips playing the asset (MVP places subtitle clips at asset times). Inline segment edit + replace-all update the transcript (PATCH) and sync same-start subtitle clips through one undoable command.
+
+**Steps:** 1. wordsToSegments + vtt/txt TDD. 2. worker/transcriber words. 3. migration 003 + repo TDD. 4. endpoints + e2e (upsert→get→export; no model download). 5. TranscriptPanel (click-to-seek words, inline edit, search/replace-all). 6. Docs + check + commit.
 
 ## FEATURE 5 — Caption System (task level)
 `clips.style_json` (migration 004) + CaptionStyle zod schema (font, size, colors, stroke, shadow, background, align, position, safe-area, animation: none|fade|pop|scale|karaoke|word|line, template presets); preview overlay renders styled/animated captions (CSS keyframes; karaoke uses word timestamps); export switches SRT→**ASS** builder in `@lfve/video` (styles + \k karaoke tags) burned via existing subtitles filter; Caption editor panel in Inspector for subtitle clips.

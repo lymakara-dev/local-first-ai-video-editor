@@ -5,6 +5,7 @@ import {
   MarkerRepo,
   ProjectRepo,
   TimelineRepo,
+  TranscriptRepo,
   openDatabase,
 } from '@lfve/db';
 import type Database from 'better-sqlite3';
@@ -24,4 +25,5 @@ export const dataProviders: Provider[] = [
   { provide: TimelineRepo, useFactory: (db: Database.Database) => new TimelineRepo(db), inject: [DB] },
   { provide: JobRepo, useFactory: (db: Database.Database) => new JobRepo(db), inject: [DB] },
   { provide: MarkerRepo, useFactory: (db: Database.Database) => new MarkerRepo(db), inject: [DB] },
+  { provide: TranscriptRepo, useFactory: (db: Database.Database) => new TranscriptRepo(db), inject: [DB] },
 ];
