@@ -10,6 +10,12 @@ const SilenceBody = z.object({
   minDurationMs: z.number().int().positive().optional(),
 });
 
+const ScenesBody = z.object({
+  assetId: z.string(),
+  threshold: z.number().min(0).max(1).optional(),
+  minSceneMs: z.number().int().positive().optional(),
+});
+
 @ApiTags('analysis')
 @Controller()
 export class AnalysisController {
@@ -22,6 +28,16 @@ export class AnalysisController {
     @Body(new ZodPipe(SilenceBody)) body: z.infer<typeof SilenceBody>,
   ) {
     const job = this.jobs.startSilence(projectId, body);
+    return { jobId: job.id };
+  }
+
+  @Post('projects/:id/analyze/scenes')
+  @ApiOperation({ summary: 'Detect scene changes in a video asset; results become scene markers' })
+  scenes(
+    @Param('id') projectId: string,
+    @Body(new ZodPipe(ScenesBody)) body: z.infer<typeof ScenesBody>,
+  ) {
+    const job = this.jobs.startScenes(projectId, body);
     return { jobId: job.id };
   }
 }

@@ -171,6 +171,53 @@ body,
   font-family: inherit;
 }
 
+.editor__left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.editor__left > * {
+  min-height: 0;
+}
+
+/* Scenes panel */
+.scenes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  overflow-y: auto;
+}
+.scenes__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+}
+.scenes__item:hover {
+  background: var(--bg-2);
+}
+.scenes__thumb {
+  width: 56px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: var(--radius-1);
+  background: var(--bg-2);
+}
+.scenes__meta {
+  flex: 1;
+  min-width: 0;
+}
+.scenes__name {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Silence removal banner */
 .silence-banner {
   display: flex;

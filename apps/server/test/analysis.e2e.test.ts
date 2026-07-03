@@ -119,3 +119,64 @@ describe('silence analysis API', () => {
       .expect(400);
   }, 60000);
 });
+
+describe('scene analysis API', () => {
+  it('runs a scenes job, persists boundary markers with thumbnails, supports split via create', async () => {
+    const http = app.getHttpServer();
+    const fixtureMp4 = path.join(dataDir, 'cut.mp4');
+    await run('ffmpeg', [
+      '-y',
+      '-f', 'lavfi', '-i', 'color=red:d=2:s=320x240:r=25',
+      '-f', 'lavfi', '-i', 'color=blue:d=2:s=320x240:r=25',
+      '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[out]',
+      '-map', '[out]',
+      '-pix_fmt', 'yuv420p',
+      fixtureMp4,
+    ]);
+
+    const proj = await request(http).post('/projects').send({ name: 'S' }).expect(201);
+    const projectId = proj.body.id as string;
+    const imported = await request(http)
+      .post(`/projects/${projectId}/assets`)
+      .send({ srcPath: fixtureMp4 })
+      .expect(201);
+    const assetId = imported.body.id as string;
+
+    const started = await request(http)
+      .post(`/projects/${projectId}/analyze/scenes`)
+      .send({ assetId })
+      .expect(201);
+    const job = await waitForJob(http, started.body.jobId as string);
+    expect(job.status).toBe('done');
+
+    const res = await request(http)
+      .get(`/projects/${projectId}/markers?kind=scene`)
+      .expect(200);
+    const markers = res.body as Marker[];
+    expect(markers).toHaveLength(1);
+    expect(markers[0]!.startMs).toBeGreaterThan(1800);
+    expect(markers[0]!.startMs).toBeLessThan(2200);
+    const data = JSON.parse(markers[0]!.dataJson) as { score: number; thumbnailPath: string };
+    expect(data.score).toBeGreaterThan(0.3);
+
+    // thumbnail is served
+    await request(http).get(`/markers/${markers[0]!.id}/thumbnail`).expect(200);
+
+    // split = manual marker create
+    const created = await request(http)
+      .post(`/projects/${projectId}/markers`)
+      .send({ kind: 'scene', assetId, startMs: 1000, endMs: 1000 })
+      .expect(201);
+    expect(created.body.id).toBeTruthy();
+    const after = await request(http)
+      .get(`/projects/${projectId}/markers?kind=scene`)
+      .expect(200);
+    expect(after.body).toHaveLength(2);
+
+    // audio assets are rejected
+    await request(http)
+      .post(`/projects/${projectId}/analyze/scenes`)
+      .send({ assetId: 'nope' })
+      .expect(400);
+  }, 60000);
+});

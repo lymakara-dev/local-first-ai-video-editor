@@ -1,3 +1,4 @@
+import { createReadStream, existsSync } from 'node:fs';
 import {
   Body,
   Controller,
@@ -7,10 +8,14 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import type { Marker } from '@lfve/core';
 import { MarkerKindSchema } from '@lfve/core';
 import { MarkerRepo } from '@lfve/db';
 import { ZodPipe } from '../zod.pipe.js';
@@ -19,6 +24,15 @@ import { ProjectsService } from '../projects/projects.service.js';
 const ListQuery = z.object({
   kind: MarkerKindSchema.optional(),
   assetId: z.string().optional(),
+});
+
+const CreateBody = z.object({
+  kind: MarkerKindSchema,
+  assetId: z.string().nullable().default(null),
+  startMs: z.number().int().nonnegative(),
+  endMs: z.number().int().nonnegative(),
+  label: z.string().nullable().default(null),
+  dataJson: z.string().default('{}'),
 });
 
 const PatchBody = z.object({
@@ -43,6 +57,39 @@ export class MarkersController {
   ) {
     this.projects.mustGet(projectId);
     return this.markers.list(projectId, query);
+  }
+
+  @Post('projects/:id/markers')
+  @ApiOperation({ summary: 'Create a marker (e.g. a manual scene split)' })
+  create(
+    @Param('id') projectId: string,
+    @Body(new ZodPipe(CreateBody)) body: z.infer<typeof CreateBody>,
+  ) {
+    this.projects.mustGet(projectId);
+    const now = Date.now();
+    const marker: Marker = {
+      id: crypto.randomUUID(),
+      projectId,
+      ...body,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.markers.insertMany([marker]);
+    return marker;
+  }
+
+  @Get('markers/:id/thumbnail')
+  @ApiOperation({ summary: 'Serve the thumbnail referenced by a marker dataJson.thumbnailPath' })
+  thumbnail(@Param('id') id: string, @Res() res: Response) {
+    const marker = this.markers.get(id);
+    const thumbnailPath = marker
+      ? ((JSON.parse(marker.dataJson) as { thumbnailPath?: string }).thumbnailPath ?? null)
+      : null;
+    if (!thumbnailPath || !existsSync(thumbnailPath)) {
+      throw new NotFoundException(`No thumbnail for marker ${id}`);
+    }
+    res.setHeader('Content-Type', 'image/png');
+    createReadStream(thumbnailPath).pipe(res);
   }
 
   @Patch('markers/:id')

@@ -83,6 +83,32 @@ export const listMarkers = (
   const qs = q.toString();
   return req<Marker[]>(`/projects/${projectId}/markers${qs ? `?${qs}` : ''}`);
 };
+export const startScenesAnalysis = (
+  projectId: string,
+  assetId: string,
+  opts: { threshold?: number; minSceneMs?: number } = {},
+) =>
+  req<{ jobId: string }>(`/projects/${projectId}/analyze/scenes`, {
+    method: 'POST',
+    body: JSON.stringify({ assetId, ...opts }),
+  });
+export const createMarker = (
+  projectId: string,
+  marker: {
+    kind: MarkerKind;
+    assetId?: string | null;
+    startMs: number;
+    endMs: number;
+    label?: string | null;
+    dataJson?: string;
+  },
+) =>
+  req<Marker>(`/projects/${projectId}/markers`, {
+    method: 'POST',
+    body: JSON.stringify(marker),
+  });
+export const markerThumbnailUrl = (markerId: string) =>
+  `${BASE}/markers/${markerId}/thumbnail`;
 export const patchMarker = (
   id: string,
   patch: { label?: string | null; startMs?: number; endMs?: number },

@@ -318,6 +318,23 @@ export function TimelineCanvas() {
           }
         }
 
+        // Scene boundary ticks (amber triangles at the top edge of the clip).
+        if (clip.assetId) {
+          for (const m of markers) {
+            if (m.kind !== 'scene' || m.assetId !== clip.assetId) continue;
+            if (m.startMs < clip.inMs || m.startMs >= clip.inMs + clip.durationMs) continue;
+            const tx = HEADER_W + msToPx(clip.startMs + (m.startMs - clip.inMs)) - scrollLeft;
+            if (tx < HEADER_W || tx > size.w) continue;
+            ctx.fillStyle = '#ffb74d';
+            ctx.beginPath();
+            ctx.moveTo(tx - 4, ry);
+            ctx.lineTo(tx + 4, ry);
+            ctx.lineTo(tx, ry + 6);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
         const asset = clip.assetId ? assets.find((a) => a.id === clip.assetId) : null;
         const label = clip.text ?? asset?.srcPath.split('/').pop() ?? 'clip';
         ctx.save();

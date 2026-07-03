@@ -6,8 +6,10 @@ import { timelineDurationMs } from '@lfve/core';
 import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo } from '@lfve/db';
 import {
   buildExportArgs,
+  detectScenes,
   detectSilence,
   extractWav16kMono,
+  generateThumbnail,
   runFfmpeg,
   segmentsToSrt,
 } from '@lfve/video';
@@ -26,6 +28,12 @@ export interface SilenceRequest {
   assetId: string;
   thresholdDb?: number;
   minDurationMs?: number;
+}
+
+export interface ScenesRequest {
+  assetId: string;
+  threshold?: number;
+  minSceneMs?: number;
 }
 
 @Injectable()
@@ -73,6 +81,8 @@ export class JobsService {
         return this.startExport(old.projectId, payload as ExportSettings);
       case 'silence':
         return this.startSilence(old.projectId, payload as SilenceRequest);
+      case 'scenes':
+        return this.startScenes(old.projectId, payload as ScenesRequest);
       default:
         throw new BadRequestException(`Job type ${old.type} cannot be retried`);
     }
@@ -102,6 +112,49 @@ export class JobsService {
         updatedAt: now,
       }));
       this.markers.deleteWhere(projectId, 'silence', asset.id);
+      this.markers.insertMany(rows);
+    });
+  }
+
+  startScenes(projectId: string, req: ScenesRequest): Job {
+    this.projects.mustGet(projectId);
+    const asset = this.assets.get(req.assetId);
+    if (!asset) throw new BadRequestException(`Unknown asset ${req.assetId}`);
+    if (asset.kind !== 'video') {
+      throw new BadRequestException('Scene detection needs a video asset');
+    }
+    return this.enqueue(projectId, 'scenes', req, async (job) => {
+      const boundaries = await detectScenes(asset.srcPath, {
+        threshold: req.threshold,
+        minSceneMs: req.minSceneMs,
+      });
+      this.update(job.id, { progress: 0.5 });
+      const now = Date.now();
+      const rows: Marker[] = [];
+      for (let i = 0; i < boundaries.length; i++) {
+        const b = boundaries[i]!;
+        const thumbnailPath = path.join(this.paths.assetsDir, `${asset.id}-scene-${i}.png`);
+        try {
+          // Grab the frame just after the cut so the thumb shows the new scene.
+          await generateThumbnail(asset.srcPath, thumbnailPath, b.timeMs + 50);
+        } catch {
+          /* thumbnails are best-effort */
+        }
+        rows.push({
+          id: crypto.randomUUID(),
+          projectId,
+          assetId: asset.id,
+          kind: 'scene',
+          startMs: b.timeMs,
+          endMs: b.timeMs,
+          label: null,
+          dataJson: JSON.stringify({ score: b.score, thumbnailPath }),
+          createdAt: now,
+          updatedAt: now,
+        });
+        this.update(job.id, { progress: 0.5 + (0.5 * (i + 1)) / boundaries.length });
+      }
+      this.markers.deleteWhere(projectId, 'scene', asset.id);
       this.markers.insertMany(rows);
     });
   }

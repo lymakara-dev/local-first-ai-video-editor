@@ -5,6 +5,7 @@ import { useEditor } from './store.js';
 import { connectJobs } from './ws.js';
 import { ProjectPicker } from './panels/ProjectPicker.js';
 import { MediaLibrary } from './panels/MediaLibrary.js';
+import { ScenesPanel } from './panels/ScenesPanel.js';
 import { PreviewPlayer } from './panels/PreviewPlayer.js';
 import { Inspector } from './panels/Inspector.js';
 import { ExportDialog } from './panels/ExportDialog.js';
@@ -137,7 +138,10 @@ function Editor() {
       </header>
 
       <div className="editor__main">
-        <MediaLibrary />
+        <div className="editor__left">
+          <MediaLibrary />
+          <ScenesPanel />
+        </div>
         <PreviewPlayer />
         <Inspector />
       </div>

@@ -50,6 +50,9 @@ export interface EditorState {
 
   refreshMarkers(): Promise<void>;
   analyzeSilence(assetId: string, opts?: { thresholdDb?: number; minDurationMs?: number }): Promise<string | null>;
+  analyzeScenes(assetId: string, opts?: { threshold?: number; minSceneMs?: number }): Promise<void>;
+  renameMarker(id: string, label: string): Promise<void>;
+  splitSceneAtPlayhead(assetId: string): Promise<void>;
   toggleShowSilence(): void;
   proposeSilenceRemoval(assetId: string, paddingMs?: number): void;
   acceptSilenceRemoval(): void;
@@ -228,6 +231,54 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
+    async analyzeScenes(assetId, opts = {}) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        await api.startScenesAnalysis(project.id, assetId, opts);
+        get().toast('info', 'Scene detection started');
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async renameMarker(id, label) {
+      try {
+        const updated = await api.patchMarker(id, { label });
+        set((s) => ({ markers: s.markers.map((m) => (m.id === id ? updated : m)) }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    /** Manual scene split: add a boundary at the playhead's position inside this asset. */
+    async splitSceneAtPlayhead(assetId) {
+      const { project, timeline, playheadMs } = get();
+      if (!project) return;
+      const clip = timeline.clips.find(
+        (c) =>
+          c.assetId === assetId &&
+          playheadMs > c.startMs &&
+          playheadMs < c.startMs + c.durationMs,
+      );
+      if (!clip) {
+        get().toast('info', 'Playhead is not over a clip of this asset');
+        return;
+      }
+      const assetMs = Math.round(clip.inMs + (playheadMs - clip.startMs));
+      try {
+        const marker = await api.createMarker(project.id, {
+          kind: 'scene',
+          assetId,
+          startMs: assetMs,
+          endMs: assetMs,
+        });
+        set((s) => ({ markers: [...s.markers, marker] }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
     toggleShowSilence() {
       set((s) => ({ showSilence: !s.showSilence }));
     },
@@ -278,9 +329,12 @@ export const useEditor = create<EditorState>((set, get) => {
         if (job.type === 'transcribe') {
           void get().refreshFull();
           get().toast('success', 'Subtitles generated');
-        } else if (job.type === 'silence') {
+        } else if (job.type === 'silence' || job.type === 'scenes') {
           void get().refreshMarkers();
-          get().toast('success', 'Silence analysis complete');
+          get().toast(
+            'success',
+            job.type === 'silence' ? 'Silence analysis complete' : 'Scene detection complete',
+          );
         } else if (job.type === 'export') {
           get().toast('success', 'Export complete');
         } else {

@@ -60,8 +60,21 @@ GET  /projects/:id/jobs -> Job[] ; POST /jobs/:id/retry -> {jobId}
 
 ---
 
-## FEATURE 2 — Scene Detection (task level)
-ffmpeg `select=gt(scene,th)` + showinfo → `detectScenes(src, {threshold=0.3, minSceneMs})` in `@lfve/video`; thumbnails per scene via existing `generateThumbnail`; markers kind=scene (asset-relative, dataJson: {score, thumbnailPath}); job type 'scenes'; endpoints under `/analyze/scenes`; UI: Scenes sidebar panel (virtualized list, thumbnail, click-to-jump, rename via PATCH label, merge = delete boundary marker, split = add marker at playhead); timeline tick marks.
+## FEATURE 2 — Scene Detection (detailed)
+
+**Files:** Create `packages/video/src/scenes.ts` (+test), `apps/web/src/panels/ScenesPanel.tsx`. Modify: jobs.service (startScenes + retry case), analysis.controller (`POST /analyze/scenes {assetId, threshold?, minSceneMs?}`), markers.controller (`POST /projects/:id/markers` create — needed for split — and `GET /markers/:id/thumbnail`), web api/store/App/TimelineCanvas. Docs: `docs/features/scene-detection.md`.
+
+**Interfaces:**
+```ts
+// @lfve/video
+export interface SceneBoundary { timeMs: number; score: number }
+export function parseSceneScores(stdout: string): SceneBoundary[]; // parses metadata=print:file=- pairs (pts_time + lavfi.scene_score)
+export async function detectScenes(src, {threshold=0.3, minSceneMs=500}): Promise<SceneBoundary[]>;
+// ffmpeg -vf select=gt(scene\,TH),metadata=print:file=- -an -f null -
+```
+Scene markers are **boundary points** (startMs=endMs=boundary, asset-relative), dataJson `{score, thumbnailPath}`. Scenes job: detectScenes → thumbnail per boundary (`generateThumbnail` at boundary+50ms into assetsDir as `<assetId>-scene-<n>.png`) → replace kind=scene markers for asset. UI: ScenesPanel lists scenes per video asset (thumb, index, label; click seeks timeline via first clip playing that asset; rename via PATCH; ✕ deletes boundary = merge; "split at playhead" creates a marker at the playhead's asset time). Timeline draws amber boundary ticks inside clips. Scrollable list (virtualization deferred — local counts are small).
+
+**Steps:** 1. scenes.test (parse fixture + real ffmpeg red|blue cut at 2s) → impl. 2. Server job+endpoints+e2e. 3. UI panel + ticks. 4. Docs + check + commit.
 
 ## FEATURE 3 — Highlight Detection (task level)
 `@lfve/ai` scoring: windowed audio RMS (ffmpeg astats), scene-change density (F2 markers), speech/subtitle density (F4 transcript), motion proxy (scene scores). Weighted score per window → top-N merged regions with reason strings. Markers kind=highlight (dataJson {score, reasons[]}). "Export highlights only" = rippleDeleteRanges inverse (keep ranges) then normal export. Face presence: deferred (documented) — needs a vision model; hook left in scorer.
