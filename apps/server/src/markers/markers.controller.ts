@@ -39,6 +39,7 @@ const PatchBody = z.object({
   label: z.string().nullable().optional(),
   startMs: z.number().int().nonnegative().optional(),
   endMs: z.number().int().nonnegative().optional(),
+  dataJson: z.string().optional(),
 });
 
 @ApiTags('markers')
