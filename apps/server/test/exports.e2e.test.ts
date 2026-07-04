@@ -104,4 +104,69 @@ describe('export API', () => {
       .send({ settings: { outputPath: path.join(dataDir, 'nope.avi') } })
       .expect(400);
   }, 60000);
+
+  it('exports with a logo region marker and allows patching its dataJson', async () => {
+    const http = app.getHttpServer();
+    const proj = await request(http).post('/projects').send({ name: 'L' }).expect(201);
+    const projectId = proj.body.id as string;
+    const imported = await request(http)
+      .post(`/projects/${projectId}/assets`)
+      .send({ srcPath: fixtureMp4 })
+      .expect(201);
+    const assetId = imported.body.id as string;
+
+    const created = await request(http)
+      .post(`/projects/${projectId}/markers`)
+      .send({
+        kind: 'logo',
+        assetId,
+        startMs: 0,
+        endMs: 2000,
+        dataJson: JSON.stringify({ x: 0.7, y: 0.1, w: 0.2, h: 0.2, method: 'delogo' }),
+      })
+      .expect(201);
+
+    // dataJson is patchable (used to switch a region's method).
+    const patched = await request(http)
+      .patch(`/markers/${created.body.id}`)
+      .send({ dataJson: JSON.stringify({ x: 0.7, y: 0.1, w: 0.2, h: 0.2, method: 'blur' }) })
+      .expect(200);
+    expect(JSON.parse(patched.body.dataJson as string).method).toBe('blur');
+
+    const full = await request(http).get(`/projects/${projectId}/full`).expect(200);
+    const timeline = full.body.timeline as Timeline;
+    const videoTrack = timeline.tracks.find((t) => t.kind === 'video')!;
+    const withClip: Timeline = {
+      ...timeline,
+      clips: [
+        {
+          id: crypto.randomUUID(),
+          trackId: videoTrack.id,
+          assetId,
+          startMs: 0,
+          durationMs: 1000,
+          inMs: 0,
+          text: null,
+        },
+      ],
+    };
+    await request(http)
+      .put(`/projects/${projectId}/timeline`)
+      .send({ timeline: withClip })
+      .expect(204);
+
+    const outputPath = path.join(dataDir, 'delogo-out.mp4');
+    const started = await request(http)
+      .post(`/projects/${projectId}/export`)
+      .send({ settings: { width: 640, height: 360, outputPath } })
+      .expect(201);
+
+    for (let i = 0; i < 300; i++) {
+      const j = await request(http).get(`/jobs/${started.body.jobId}`).expect(200);
+      if (j.body.status === 'done') break;
+      if (j.body.status === 'error') throw new Error(j.body.error);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(existsSync(outputPath)).toBe(true);
+  }, 60000);
 });

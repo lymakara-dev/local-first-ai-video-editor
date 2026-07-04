@@ -139,7 +139,7 @@ export const markerThumbnailUrl = (markerId: string) =>
   `${BASE}/markers/${markerId}/thumbnail`;
 export const patchMarker = (
   id: string,
-  patch: { label?: string | null; startMs?: number; endMs?: number },
+  patch: { label?: string | null; startMs?: number; endMs?: number; dataJson?: string },
 ) => req<Marker>(`/markers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 export const deleteMarker = (id: string) =>
   req<void>(`/markers/${id}`, { method: 'DELETE' });

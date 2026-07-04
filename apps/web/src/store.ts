@@ -3,13 +3,19 @@ import type {
   Asset,
   ExportSettings,
   Job,
+  LogoRegion,
   Marker,
   MsRange,
   Project,
   Timeline,
   Transcript,
 } from '@lfve/core';
-import { assetRangesToTimelineRanges, keepOnlyRanges, rippleDeleteRanges } from '@lfve/core';
+import {
+  assetRangesToTimelineRanges,
+  keepOnlyRanges,
+  parseLogoRegion,
+  rippleDeleteRanges,
+} from '@lfve/core';
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
 import { History, makeCommand } from './history.js';
@@ -93,6 +99,8 @@ export interface EditorState {
   acceptSilenceRemoval(): void;
   cancelSilenceRemoval(): void;
   deleteMarker(id: string): Promise<void>;
+  addLogoRegion(assetId: string, region: LogoRegion): Promise<void>;
+  setLogoRegionMethod(markerId: string, method: LogoRegion['method']): Promise<void>;
 
   onJob(job: Job): void;
   transcribe(assetId: string): Promise<void>;
@@ -541,6 +549,38 @@ export const useEditor = create<EditorState>((set, get) => {
       try {
         await api.deleteMarker(id);
         set((s) => ({ markers: s.markers.filter((m) => m.id !== id) }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async addLogoRegion(assetId, region) {
+      const { project, assets } = get();
+      const asset = assets.find((a) => a.id === assetId);
+      if (!project || !asset) return;
+      try {
+        const marker = await api.createMarker(project.id, {
+          kind: 'logo',
+          assetId,
+          startMs: 0,
+          endMs: asset.durationMs,
+          dataJson: JSON.stringify(region),
+        });
+        set((s) => ({ markers: [...s.markers, marker] }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async setLogoRegionMethod(markerId, method) {
+      const m = get().markers.find((x) => x.id === markerId);
+      const region = m ? parseLogoRegion(m.dataJson) : null;
+      if (!region) return;
+      try {
+        const updated = await api.patchMarker(markerId, {
+          dataJson: JSON.stringify({ ...region, method }),
+        });
+        set((s) => ({ markers: s.markers.map((x) => (x.id === markerId ? updated : x)) }));
       } catch (err) {
         get().toast('error', (err as Error).message);
       }

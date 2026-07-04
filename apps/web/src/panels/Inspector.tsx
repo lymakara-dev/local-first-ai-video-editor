@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Field, Input, Panel } from '@lfve/ui';
+import type { LogoRegion } from '@lfve/core';
+import { parseLogoRegion } from '@lfve/core';
 import { useEditor, usePanelCollapse } from '../store.js';
 import { CaptionEditor } from './CaptionEditor.js';
 
@@ -60,6 +62,7 @@ export function Inspector() {
         {numField('Start (ms)', clip.startMs, (v) => patchClip({ startMs: v }))}
         {numField('Duration (ms)', clip.durationMs, (v) => patchClip({ durationMs: Math.max(50, v) }), 50)}
         {clip.assetId && numField('Source offset (ms)', clip.inMs, (v) => patchClip({ inMs: v }))}
+        {clip.assetId && <LogoSection assetId={clip.assetId} />}
         {clip.assetId === null && (
           <>
             <Field label="Subtitle text">
@@ -78,5 +81,46 @@ export function Inspector() {
         )}
       </div>
     </Panel>
+  );
+}
+
+/** Lists the selected clip's asset logo regions with method + delete controls. */
+function LogoSection({ assetId }: { assetId: string }) {
+  const markers = useEditor((s) => s.markers);
+  const setLogoRegionMethod = useEditor((s) => s.setLogoRegionMethod);
+  const deleteMarker = useEditor((s) => s.deleteMarker);
+  const regions = markers.filter((m) => m.kind === 'logo' && m.assetId === assetId);
+  if (regions.length === 0) return null;
+  return (
+    <Field label="Logo removal">
+      <div className="logo-list">
+        {regions.map((m, i) => {
+          const region = parseLogoRegion(m.dataJson);
+          if (!region) return null;
+          return (
+            <div key={m.id} className="logo-list__row">
+              <span className="logo-list__name">Region {i + 1}</span>
+              <select
+                className="ui-input"
+                value={region.method}
+                onChange={(e) =>
+                  void setLogoRegionMethod(m.id, e.target.value as LogoRegion['method'])
+                }
+              >
+                <option value="delogo">Delogo</option>
+                <option value="blur">Blur</option>
+              </select>
+              <button
+                className="logo-list__delete"
+                title="Remove region"
+                onClick={() => void deleteMarker(m.id)}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </Field>
   );
 }

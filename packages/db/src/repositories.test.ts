@@ -210,6 +210,26 @@ describe('MarkerRepo', () => {
     projects.delete(p.id);
     expect(markers.list(p.id)).toEqual([]);
   });
+
+  it('stores logo markers with a region dataJson', () => {
+    const p = projects.create('P');
+    assets.insert({
+      id: 'a1', projectId: p.id, kind: 'video', srcPath: '/x.mp4', durationMs: 60000,
+      width: 1920, height: 1080, fps: 30, codecJson: '{}', thumbnailPath: null,
+      createdAt: Date.now(),
+    });
+    markers.insertMany([
+      makeMarker('m1', p.id, {
+        assetId: 'a1', kind: 'logo', startMs: 0, endMs: 60000,
+        dataJson: JSON.stringify({ x: 0.8, y: 0.05, w: 0.15, h: 0.1, method: 'delogo' }),
+      }),
+    ]);
+    const found = markers.list(p.id, { kind: 'logo', assetId: 'a1' });
+    expect(found).toHaveLength(1);
+    expect(JSON.parse(found[0]!.dataJson).method).toBe('delogo');
+    markers.patch('m1', { dataJson: JSON.stringify({ x: 0.8, y: 0.05, w: 0.15, h: 0.1, method: 'blur' }) });
+    expect(JSON.parse(markers.get('m1')!.dataJson).method).toBe('blur');
+  });
 });
 
 describe('TranscriptRepo', () => {

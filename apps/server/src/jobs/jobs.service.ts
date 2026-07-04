@@ -1,9 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Asset, ExportSettings, Job, Marker } from '@lfve/core';
+import type { Asset, ExportSettings, Job, LogoRegion, Marker } from '@lfve/core';
 import {
   parseCaptionStyle,
+  parseLogoRegion,
   timelineDurationMs,
   timelineRangesToAssetRanges,
 } from '@lfve/core';
@@ -404,7 +405,13 @@ export class JobsService {
         );
       }
       const totalMs = timelineDurationMs(timeline);
-      const args = buildExportArgs(timeline, assetMap, settings, subsPath);
+      const logoRegions = new Map<string, LogoRegion[]>();
+      for (const m of this.markers.list(projectId, { kind: 'logo' })) {
+        const region = m.assetId ? parseLogoRegion(m.dataJson) : null;
+        if (!region || !m.assetId) continue;
+        logoRegions.set(m.assetId, [...(logoRegions.get(m.assetId) ?? []), region]);
+      }
+      const args = buildExportArgs(timeline, assetMap, settings, subsPath, logoRegions);
       await runFfmpeg(
         args,
         (outMs) =>

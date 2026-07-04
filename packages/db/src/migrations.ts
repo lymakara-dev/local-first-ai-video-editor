@@ -110,4 +110,24 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE clips ADD COLUMN style_json TEXT;
   `,
+  `
+  -- Rebuild markers without the kind CHECK; the Zod enum is the validator now.
+  CREATE TABLE markers_new (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    asset_id TEXT REFERENCES assets(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    label TEXT,
+    data_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  INSERT INTO markers_new SELECT * FROM markers;
+  DROP TABLE markers;
+  ALTER TABLE markers_new RENAME TO markers;
+  CREATE INDEX idx_markers_project_kind ON markers(project_id, kind);
+  CREATE INDEX idx_markers_asset ON markers(asset_id);
+  `,
 ];

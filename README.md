@@ -21,6 +21,8 @@ ONNX Runtime / transformers.js and rendering via ffmpeg.
 - **Multi-track timeline** rendered on canvas: move, trim, split, ripple delete,
   snapping, zoom, and full undo/redo across every edit
 - **Preview player** with styled, animated subtitle overlay
+- **Logo / watermark removal** — drag boxes over burned-in logos in the preview;
+  ffmpeg `delogo` or blur cleans them on every clip of that footage at export
 - **Export to MP4** (H.264/AAC) with captions burned in, live progress over
   WebSocket, cancellable and retryable like every other job
 - **Social presets**: YouTube 16:9, TikTok 9:16, Facebook 1:1 at 720p / 1080p /
