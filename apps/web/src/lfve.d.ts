@@ -5,6 +5,7 @@ declare global {
     lfve?: {
       serverPort: number;
       openFileDialog(): Promise<string[]>;
+      saveFileDialog(defaultName: string): Promise<string | null>;
       showItemInFolder(path: string): void;
     };
   }

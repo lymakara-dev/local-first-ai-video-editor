@@ -64,11 +64,16 @@ export function buildExportArgs(
       vLabels.push(label);
     }
     const label = `v${n++}`;
+    const frame =
+      s.fit === 'fill'
+        ? `scale=${s.width}:${s.height}:force_original_aspect_ratio=increase,` +
+          `crop=${s.width}:${s.height}`
+        : `scale=${s.width}:${s.height}:force_original_aspect_ratio=decrease,` +
+          `pad=${s.width}:${s.height}:(ow-iw)/2:(oh-ih)/2`;
     filters.push(
       `[${inputIndex.get(c.assetId!)}:v]` +
         `trim=start=${sec(c.inMs)}:duration=${sec(c.durationMs)},setpts=PTS-STARTPTS,` +
-        `scale=${s.width}:${s.height}:force_original_aspect_ratio=decrease,` +
-        `pad=${s.width}:${s.height}:(ow-iw)/2:(oh-ih)/2,fps=${s.fps},format=yuv420p[${label}]`,
+        `${frame},fps=${s.fps},format=yuv420p[${label}]`,
     );
     vLabels.push(label);
     cursor = c.startMs + c.durationMs;

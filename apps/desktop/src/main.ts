@@ -81,6 +81,14 @@ ipcMain.handle('dialog:open', async () => {
   return result.canceled ? [] : result.filePaths;
 });
 
+ipcMain.handle('dialog:save', async (_event, defaultName: string) => {
+  const result = await dialog.showSaveDialog({
+    defaultPath: typeof defaultName === 'string' ? defaultName : 'export.mp4',
+    filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+  });
+  return result.canceled ? null : result.filePath;
+});
+
 ipcMain.on('shell:reveal', (_event, filePath: string) => {
   if (typeof filePath === 'string') shell.showItemInFolder(filePath);
 });

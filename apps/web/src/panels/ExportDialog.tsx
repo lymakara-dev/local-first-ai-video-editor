@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { Button, Dialog, Field, ProgressBar, Select } from '@lfve/ui';
+import { Button, Dialog, Field, Input, ProgressBar, Segmented } from '@lfve/ui';
 import { useEditor } from '../store.js';
-
-const PRESETS = {
-  '1080p': { width: 1920, height: 1080 },
-  '720p': { width: 1280, height: 720 },
-} as const;
+import {
+  exportDimensions,
+  PLATFORMS,
+  QUALITIES,
+  type Quality,
+} from '../export-presets.js';
 
 export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [preset, setPreset] = useState<keyof typeof PRESETS>('1080p');
+  const [platform, setPlatform] = useState('youtube');
+  const [quality, setQuality] = useState<Quality>('1080p');
+  const [fit, setFit] = useState<'fill' | 'fit'>('fill');
+  const [outputPath, setOutputPath] = useState('');
   const exportVideo = useEditor((s) => s.exportVideo);
   const cancelJob = useEditor((s) => s.cancelJob);
   const lastExport = useEditor((s) => s.lastExport);
@@ -16,6 +20,24 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const job = lastExport ? jobs[lastExport.jobId] : undefined;
   const running = job && (job.status === 'queued' || job.status === 'running');
+
+  const aspect = PLATFORMS.find((p) => p.value === platform)!.aspect;
+  const { width, height } = exportDimensions(aspect, quality);
+
+  async function browse() {
+    const picked = await window.lfve!.saveFileDialog(outputPath || `export-${width}x${height}.mp4`);
+    if (picked) setOutputPath(picked);
+  }
+
+  function start() {
+    void exportVideo({
+      width,
+      height,
+      fps: 30,
+      fit,
+      ...(outputPath.trim() ? { outputPath: outputPath.trim() } : {}),
+    });
+  }
 
   return (
     <Dialog
@@ -30,29 +52,62 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
               Cancel export
             </Button>
           ) : (
-            <Button
-              variant="primary"
-              onClick={() => void exportVideo({ ...PRESETS[preset], fps: 30 })}
-            >
+            <Button variant="primary" onClick={start}>
               Start export
             </Button>
           )}
         </>
       }
     >
-      <Field label="Resolution">
-        <Select
-          value={preset}
+      <Field label="Platform">
+        <Segmented
+          options={PLATFORMS.map((p) => ({
+            value: p.value,
+            label: `${p.label} ${p.aspect}`,
+            hint: p.hint,
+          }))}
+          value={platform}
+          onChange={setPlatform}
           disabled={!!running}
-          onChange={(e) => setPreset(e.target.value as keyof typeof PRESETS)}
-        >
-          {Object.keys(PRESETS).map((p) => (
-            <option key={p} value={p}>
-              {p} (H.264/AAC MP4)
-            </option>
-          ))}
-        </Select>
+        />
       </Field>
+      <Field label="Quality">
+        <Segmented
+          options={QUALITIES.map((q) => ({ value: q.value, label: q.label, hint: q.hint }))}
+          value={quality}
+          onChange={setQuality}
+          disabled={!!running}
+        />
+      </Field>
+      <Field label="Framing">
+        <Segmented
+          options={[
+            { value: 'fill' as const, label: 'Fill', hint: 'Center-crop, no bars' },
+            { value: 'fit' as const, label: 'Fit', hint: 'Letterbox, keeps everything visible' },
+          ]}
+          value={fit}
+          onChange={setFit}
+          disabled={!!running}
+        />
+      </Field>
+      <Field label="Save to">
+        <div className="export__path">
+          <Input
+            value={outputPath}
+            placeholder="Default exports folder…"
+            disabled={!!running}
+            onChange={(e) => setOutputPath(e.target.value)}
+          />
+          {window.lfve && (
+            <Button disabled={!!running} onClick={() => void browse()}>
+              Browse…
+            </Button>
+          )}
+        </div>
+      </Field>
+      <div className="export__summary">
+        {width}×{height} · H.264/AAC MP4 · 30 fps
+      </div>
 
       {job && (
         <div className="export__status">

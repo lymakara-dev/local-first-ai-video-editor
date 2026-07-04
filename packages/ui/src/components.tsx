@@ -43,6 +43,44 @@ export function Slider(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input type="range" className="ui-slider" {...props} />;
 }
 
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: ReactNode;
+  hint?: string;
+}
+
+/** Joined button group for small mutually-exclusive option sets. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: SegmentedOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="ui-segmented" role="radiogroup">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          title={o.hint}
+          disabled={disabled}
+          className={`ui-segmented__item${o.value === value ? ' ui-segmented__item--active' : ''}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="ui-field">

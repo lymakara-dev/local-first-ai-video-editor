@@ -9,6 +9,7 @@ const settings: ExportSettings = {
   fps: 30,
   crf: 20,
   preset: 'medium',
+  fit: 'fit',
   outputPath: '/tmp/out.mp4',
 };
 
@@ -75,6 +76,31 @@ describe('buildExportArgs', () => {
     expect(args.filter((a) => a === '-i')).toHaveLength(1);
     const g = graphOf(args);
     expect(g).toContain('trim=start=5.000:duration=1.000');
+  });
+
+  it('letterboxes with scale+pad in fit mode', () => {
+    const t: Timeline = {
+      tracks: [track('v1', 'video')],
+      clips: [clip('c1', 'v1', 'A', 0, 1000)],
+    };
+    const args = buildExportArgs(t, new Map([['A', asset('A')]]), settings, null);
+    const g = graphOf(args);
+    expect(g).toContain('scale=1280:720:force_original_aspect_ratio=decrease');
+    expect(g).toContain('pad=1280:720:(ow-iw)/2:(oh-ih)/2');
+    expect(g).not.toContain('crop=');
+  });
+
+  it('center-crops in fill mode (vertical social export)', () => {
+    const t: Timeline = {
+      tracks: [track('v1', 'video')],
+      clips: [clip('c1', 'v1', 'A', 0, 1000)],
+    };
+    const vertical: ExportSettings = { ...settings, width: 1080, height: 1920, fit: 'fill' };
+    const args = buildExportArgs(t, new Map([['A', asset('A')]]), vertical, null);
+    const g = graphOf(args);
+    expect(g).toContain('scale=1080:1920:force_original_aspect_ratio=increase');
+    expect(g).toContain('crop=1080:1920');
+    expect(g).not.toContain('pad=');
   });
 
   it('burns in subtitles when an srt path is given', () => {

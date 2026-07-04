@@ -119,6 +119,8 @@ export const ExportSettingsSchema = z.object({
   fps: z.number().int().positive().default(30),
   crf: z.number().int().min(0).max(51).default(20),
   preset: z.string().default('medium'),
+  /** fill = center-crop to the target aspect; fit = letterbox (legacy default). */
+  fit: z.enum(['fill', 'fit']).default('fit'),
   outputPath: z.string(),
 });
 export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
