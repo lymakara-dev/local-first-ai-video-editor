@@ -74,4 +74,36 @@ describe('buildAss', () => {
     expect(ass).toContain('&H000080FF');
     expect(ass).toContain('&H7F000000');
   });
+
+  it('renders the pop animation as a two-stage spring scale', () => {
+    const ass = buildAss(
+      [
+        {
+          startMs: 0,
+          endMs: 1000,
+          text: 'Boom',
+          style: { ...DEFAULT_CAPTION_STYLE, animation: 'pop' as const },
+        },
+      ],
+      res,
+    );
+    // overshoot to 110% then settle to 100%
+    expect(ass).toContain('\\fscx55\\fscy55');
+    expect(ass).toContain('\\t(0,110,\\fscx110\\fscy110)');
+    expect(ass).toContain('\\t(110,190,\\fscx100\\fscy100)');
+    expect(ass).toContain('Boom');
+  });
+
+  it('keeps fade and scale animations as a plain fade (no scale transform)', () => {
+    const ass = buildAss(
+      [
+        { startMs: 0, endMs: 1000, text: 'f', style: { ...DEFAULT_CAPTION_STYLE, animation: 'fade' as const } },
+        { startMs: 1000, endMs: 2000, text: 's', style: { ...DEFAULT_CAPTION_STYLE, animation: 'scale' as const } },
+      ],
+      res,
+    );
+    expect(ass).toContain('{\\fad(150,100)}f');
+    expect(ass).toContain('{\\fad(150,100)}s');
+    expect(ass).not.toContain('\\t(');
+  });
 });

@@ -75,7 +75,15 @@ function eventText(e: AssEvent, style: CaptionStyle): string {
       .join(' ');
   }
   const base = escapeText(e.text);
-  if (style.animation === 'fade' || style.animation === 'pop' || style.animation === 'scale') {
+  if (style.animation === 'pop') {
+    // Spring scale-in: overshoot to 110% then settle to 100%, approximating
+    // the preview's cubic-bezier(0.34, 1.56, 0.64, 1).
+    return (
+      `{\\fad(120,80)\\fscx55\\fscy55` +
+      `\\t(0,110,\\fscx110\\fscy110)\\t(110,190,\\fscx100\\fscy100)}${base}`
+    );
+  }
+  if (style.animation === 'fade' || style.animation === 'scale') {
     return `{\\fad(150,100)}${base}`;
   }
   return base;
