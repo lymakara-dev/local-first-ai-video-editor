@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, IconButton, Input, Panel } from '@lfve/ui';
 import { chaptersExportUrl } from '../api.js';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -9,6 +9,7 @@ function fmtMs(ms: number): string {
 }
 
 export function ChaptersPanel() {
+  const collapse = usePanelCollapse('chapters');
   const project = useEditor((s) => s.project);
   const markers = useEditor((s) => s.markers);
   const setPlayhead = useEditor((s) => s.setPlayhead);
@@ -32,6 +33,7 @@ export function ChaptersPanel() {
 
   return (
     <Panel
+      {...collapse}
       title="Chapters"
       actions={
         <>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Asset } from '@lfve/core';
 import { Button, Input, Panel } from '@lfve/ui';
 import { thumbnailUrl } from '../api.js';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 import { SilenceDialog } from './SilenceDialog.js';
 
 function fmtDuration(ms: number): string {
@@ -11,6 +11,7 @@ function fmtDuration(ms: number): string {
 }
 
 export function MediaLibrary() {
+  const collapse = usePanelCollapse('media');
   const assets = useEditor((s) => s.assets);
   const importFiles = useEditor((s) => s.importFiles);
   const transcribe = useEditor((s) => s.transcribe);
@@ -31,6 +32,7 @@ export function MediaLibrary() {
 
   return (
     <Panel
+      {...collapse}
       title="Media"
       actions={
         window.lfve ? (

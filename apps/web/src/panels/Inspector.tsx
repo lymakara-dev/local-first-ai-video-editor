@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Field, Input, Panel } from '@lfve/ui';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 import { CaptionEditor } from './CaptionEditor.js';
 
 export function Inspector() {
+  const collapse = usePanelCollapse('inspector');
   const timeline = useEditor((s) => s.timeline);
   const selection = useEditor((s) => s.selection);
   const applyCommand = useEditor((s) => s.applyCommand);
@@ -17,7 +18,7 @@ export function Inspector() {
 
   if (!clip) {
     return (
-      <Panel title="Inspector">
+      <Panel title="Inspector" {...collapse}>
         <div className="inspector__empty">Select a clip to edit its properties</div>
       </Panel>
     );
@@ -54,7 +55,7 @@ export function Inspector() {
   }
 
   return (
-    <Panel title="Inspector">
+    <Panel title="Inspector" {...collapse}>
       <div className="inspector">
         {numField('Start (ms)', clip.startMs, (v) => patchClip({ startMs: v }))}
         {numField('Duration (ms)', clip.durationMs, (v) => patchClip({ durationMs: Math.max(50, v) }), 50)}

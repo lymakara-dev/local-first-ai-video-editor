@@ -57,19 +57,36 @@ export function Panel({
   actions,
   children,
   style,
+  collapsed,
+  onToggleCollapsed,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
   style?: React.CSSProperties;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
+  const collapsible = onToggleCollapsed !== undefined;
   return (
-    <section className="ui-panel" style={style}>
+    <section className={`ui-panel${collapsed ? ' ui-panel--collapsed' : ''}`} style={style}>
       <header className="ui-panel__title">
-        <span>{title}</span>
+        {collapsible ? (
+          <button
+            type="button"
+            className="ui-panel__toggle"
+            aria-expanded={!collapsed}
+            onClick={onToggleCollapsed}
+          >
+            <span className="ui-panel__chevron">{collapsed ? '▸' : '▾'}</span>
+            {title}
+          </button>
+        ) : (
+          <span>{title}</span>
+        )}
         {actions}
       </header>
-      <div className="ui-panel__body">{children}</div>
+      {!collapsed && <div className="ui-panel__body">{children}</div>}
     </section>
   );
 }

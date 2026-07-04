@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, IconButton, Input, Panel } from '@lfve/ui';
 import type { MetadataField, ProjectMetadata } from '../api.js';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 
 const FIELDS: { key: MetadataField; label: string; multiline?: boolean }[] = [
   { key: 'title', label: 'Title' },
@@ -11,6 +11,7 @@ const FIELDS: { key: MetadataField; label: string; multiline?: boolean }[] = [
 ];
 
 export function MetadataPanel() {
+  const collapse = usePanelCollapse('metadata');
   const project = useEditor((s) => s.project);
   const jobs = useEditor((s) => s.jobs);
   const analyzeMetadata = useEditor((s) => s.analyzeMetadata);
@@ -45,6 +46,7 @@ export function MetadataPanel() {
 
   return (
     <Panel
+      {...collapse}
       title="Metadata"
       actions={
         <Button variant="ghost" disabled={running} onClick={() => void analyzeMetadata()}>

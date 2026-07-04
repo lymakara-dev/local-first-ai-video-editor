@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Input, Panel, Select } from '@lfve/ui';
 import { transcriptExportUrl, type TranscriptSegmentDto } from '../api.js';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -9,6 +9,7 @@ function fmtMs(ms: number): string {
 }
 
 export function TranscriptPanel() {
+  const collapse = usePanelCollapse('transcript');
   const project = useEditor((s) => s.project);
   const assets = useEditor((s) => s.assets);
   const timeline = useEditor((s) => s.timeline);
@@ -56,6 +57,7 @@ export function TranscriptPanel() {
 
   return (
     <Panel
+      {...collapse}
       title="Transcript"
       actions={
         transcript ? (

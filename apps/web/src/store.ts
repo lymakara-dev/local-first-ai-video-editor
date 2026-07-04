@@ -13,6 +13,7 @@ import { assetRangesToTimelineRanges, keepOnlyRanges, rippleDeleteRanges } from 
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
 import { History, makeCommand } from './history.js';
+import { loadUiState, saveUiState, type PanelId } from './ui-state.js';
 
 const history = new History();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -38,6 +39,19 @@ export interface EditorState {
   /** Pending "remove silences" proposal shown as a banner until accepted. */
   silenceRemoval: { assetId: string; ranges: MsRange[]; totalMs: number } | null;
   transcripts: Record<string, Transcript>;
+
+  /** Editor chrome: panel collapse + side-column visibility (persisted). */
+  collapsedPanels: Partial<Record<PanelId, boolean>>;
+  leftOpen: boolean;
+  rightOpen: boolean;
+  /** Window below the responsive breakpoint; columns become overlay drawers. */
+  narrow: boolean;
+  narrowLeft: boolean;
+  narrowRight: boolean;
+  togglePanel(id: PanelId): void;
+  toggleLeft(): void;
+  toggleRight(): void;
+  setNarrow(narrow: boolean): void;
 
   refreshProjects(): Promise<void>;
   createProject(name: string): Promise<void>;
@@ -88,6 +102,7 @@ export interface EditorState {
 }
 
 const emptyTimeline: Timeline = { tracks: [], clips: [] };
+const initialUi = loadUiState();
 
 export const useEditor = create<EditorState>((set, get) => {
   function scheduleSave() {
@@ -128,6 +143,43 @@ export const useEditor = create<EditorState>((set, get) => {
     showHighlights: true,
     silenceRemoval: null,
     transcripts: {},
+
+    collapsedPanels: initialUi.collapsedPanels,
+    leftOpen: initialUi.leftOpen,
+    rightOpen: initialUi.rightOpen,
+    narrow: false,
+    narrowLeft: false,
+    narrowRight: false,
+
+    togglePanel(id) {
+      set((s) => {
+        const collapsedPanels = { ...s.collapsedPanels, [id]: !s.collapsedPanels[id] };
+        saveUiState({ collapsedPanels, leftOpen: s.leftOpen, rightOpen: s.rightOpen });
+        return { collapsedPanels };
+      });
+    },
+
+    toggleLeft() {
+      set((s) => {
+        if (s.narrow) return { narrowLeft: !s.narrowLeft, narrowRight: false };
+        const leftOpen = !s.leftOpen;
+        saveUiState({ collapsedPanels: s.collapsedPanels, leftOpen, rightOpen: s.rightOpen });
+        return { leftOpen };
+      });
+    },
+
+    toggleRight() {
+      set((s) => {
+        if (s.narrow) return { narrowRight: !s.narrowRight, narrowLeft: false };
+        const rightOpen = !s.rightOpen;
+        saveUiState({ collapsedPanels: s.collapsedPanels, leftOpen: s.leftOpen, rightOpen });
+        return { rightOpen };
+      });
+    },
+
+    setNarrow(narrow) {
+      set({ narrow, narrowLeft: false, narrowRight: false });
+    },
 
     async refreshProjects() {
       set({ projects: await api.listProjects() });
@@ -575,3 +627,10 @@ export const useEditor = create<EditorState>((set, get) => {
     },
   };
 });
+
+/** Collapse props for a `Panel`, keyed by its stable id. */
+export function usePanelCollapse(id: PanelId) {
+  const collapsed = useEditor((s) => !!s.collapsedPanels[id]);
+  const togglePanel = useEditor((s) => s.togglePanel);
+  return { collapsed, onToggleCollapsed: () => togglePanel(id) };
+}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Marker } from '@lfve/core';
 import { Button, IconButton, Input, Panel, Select } from '@lfve/ui';
 import { markerThumbnailUrl } from '../api.js';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -10,6 +10,7 @@ function fmtMs(ms: number): string {
 }
 
 export function ScenesPanel() {
+  const collapse = usePanelCollapse('scenes');
   const assets = useEditor((s) => s.assets);
   const markers = useEditor((s) => s.markers);
   const timeline = useEditor((s) => s.timeline);
@@ -57,6 +58,7 @@ export function ScenesPanel() {
 
   return (
     <Panel
+      {...collapse}
       title="Scenes"
       actions={
         <Button

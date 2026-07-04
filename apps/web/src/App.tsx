@@ -57,7 +57,26 @@ function Editor() {
   const silenceRemoval = useEditor((s) => s.silenceRemoval);
   const acceptSilenceRemoval = useEditor((s) => s.acceptSilenceRemoval);
   const cancelSilenceRemoval = useEditor((s) => s.cancelSilenceRemoval);
+  const narrow = useEditor((s) => s.narrow);
+  const leftOpen = useEditor((s) => s.leftOpen);
+  const rightOpen = useEditor((s) => s.rightOpen);
+  const narrowLeft = useEditor((s) => s.narrowLeft);
+  const narrowRight = useEditor((s) => s.narrowRight);
+  const toggleLeft = useEditor((s) => s.toggleLeft);
+  const toggleRight = useEditor((s) => s.toggleRight);
   const [exportOpen, setExportOpen] = useState(false);
+
+  const leftVisible = narrow ? narrowLeft : leftOpen;
+  const rightVisible = narrow ? narrowRight : rightOpen;
+
+  // Track the responsive breakpoint; below it, side columns become overlays.
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1100px)');
+    const apply = () => useEditor.getState().setNarrow(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -144,25 +163,46 @@ function Editor() {
         </div>
         <div className="toolbar__group">
           <span className="toolbar__hint">S split · Del delete · Ctrl+wheel zoom</span>
+          <IconButton label="Toggle left panels" active={leftVisible} onClick={toggleLeft}>
+            ◧
+          </IconButton>
+          <IconButton label="Toggle right panels" active={rightVisible} onClick={toggleRight}>
+            ◨
+          </IconButton>
           <Button variant="primary" onClick={() => setExportOpen(true)}>
             Export
           </Button>
         </div>
       </header>
 
-      <div className="editor__main">
-        <div className="editor__left">
-          <MediaLibrary />
-          <ScenesPanel />
-          <ChaptersPanel />
-          <MetadataPanel />
-        </div>
+      <div
+        className={[
+          'editor__main',
+          narrow ? 'editor__main--narrow' : '',
+          !narrow && !leftVisible ? 'editor__main--no-left' : '',
+          !narrow && !rightVisible ? 'editor__main--no-right' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {leftVisible && (
+          <div className={`editor__left${narrow ? ' editor__left--overlay' : ''}`}>
+            <MediaLibrary />
+            <ScenesPanel />
+            <ChaptersPanel />
+            <MetadataPanel />
+          </div>
+        )}
         <PreviewPlayer />
-        <div className="editor__left">
-          <Inspector />
-          <HighlightsPanel />
-          <TranscriptPanel />
-        </div>
+        {rightVisible && (
+          <div
+            className={`editor__left${narrow ? ' editor__left--overlay editor__left--right' : ''}`}
+          >
+            <Inspector />
+            <HighlightsPanel />
+            <TranscriptPanel />
+          </div>
+        )}
       </div>
 
       {silenceRemoval && (

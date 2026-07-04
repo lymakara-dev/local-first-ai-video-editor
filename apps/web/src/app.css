@@ -15,13 +15,19 @@ body,
 /* Toolbar */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-1) var(--space-2);
   background: var(--bg-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
+}
+@media (max-width: 900px) {
+  .toolbar__hint {
+    display: none;
+  }
 }
 .toolbar__group {
   display: flex;
@@ -44,11 +50,22 @@ body,
 
 /* Main three-panel row */
 .editor__main {
+  position: relative;
   display: grid;
-  grid-template-columns: 270px 1fr 280px;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(230px, 300px);
   gap: var(--space-2);
   flex: 1;
   min-height: 0;
+}
+.editor__main--no-left {
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 300px);
+}
+.editor__main--no-right {
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+}
+.editor__main--no-left.editor__main--no-right,
+.editor__main--narrow {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Preview */
@@ -198,9 +215,36 @@ body,
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
+  overflow-y: auto;
 }
 .editor__left > * {
   min-height: 0;
+  flex-shrink: 0;
+}
+/* Expanded panels share space but never squash below a usable height;
+   past that the column itself scrolls. */
+.editor__left > .ui-panel:not(.ui-panel--collapsed) {
+  flex-shrink: 1;
+  min-height: 110px;
+}
+
+/* Below the breakpoint, open columns float over the preview as drawers. */
+.editor__left--overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  width: min(300px, 85vw);
+  padding: var(--space-1);
+  background: var(--bg-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+}
+.editor__left--right {
+  left: auto;
+  right: 0;
 }
 
 /* Scenes panel */

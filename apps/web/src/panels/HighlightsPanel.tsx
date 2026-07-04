@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Marker } from '@lfve/core';
 import { Button, Panel, Select } from '@lfve/ui';
-import { useEditor } from '../store.js';
+import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -9,6 +9,7 @@ function fmtMs(ms: number): string {
 }
 
 export function HighlightsPanel() {
+  const collapse = usePanelCollapse('highlights');
   const assets = useEditor((s) => s.assets);
   const markers = useEditor((s) => s.markers);
   const timeline = useEditor((s) => s.timeline);
@@ -47,6 +48,7 @@ export function HighlightsPanel() {
 
   return (
     <Panel
+      {...collapse}
       title="Highlights"
       actions={
         <Button
