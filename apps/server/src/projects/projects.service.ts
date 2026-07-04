@@ -61,4 +61,13 @@ export class ProjectsService {
     if (!p) throw new NotFoundException(`Project ${id} not found`);
     return p;
   }
+
+  /** Merge manual edits into settings_json.metadata. */
+  patchMetadata(id: string, patch: Record<string, unknown>): Project {
+    const p = this.mustGet(id);
+    const settings = JSON.parse(p.settingsJson) as Record<string, unknown>;
+    const metadata = { ...((settings.metadata ?? {}) as Record<string, unknown>), ...patch };
+    this.projects.setSettings(id, JSON.stringify({ ...settings, metadata }));
+    return this.mustGet(id);
+  }
 }

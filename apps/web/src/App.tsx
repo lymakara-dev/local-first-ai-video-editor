@@ -8,6 +8,7 @@ import { MediaLibrary } from './panels/MediaLibrary.js';
 import { ScenesPanel } from './panels/ScenesPanel.js';
 import { TranscriptPanel } from './panels/TranscriptPanel.js';
 import { ChaptersPanel } from './panels/ChaptersPanel.js';
+import { MetadataPanel } from './panels/MetadataPanel.js';
 import { PreviewPlayer } from './panels/PreviewPlayer.js';
 import { Inspector } from './panels/Inspector.js';
 import { HighlightsPanel } from './panels/HighlightsPanel.js';
@@ -154,6 +155,7 @@ function Editor() {
           <MediaLibrary />
           <ScenesPanel />
           <ChaptersPanel />
+          <MetadataPanel />
         </div>
         <PreviewPlayer />
         <div className="editor__left">

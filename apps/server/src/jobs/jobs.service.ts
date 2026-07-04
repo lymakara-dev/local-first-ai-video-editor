@@ -7,7 +7,14 @@ import {
   timelineDurationMs,
   timelineRangesToAssetRanges,
 } from '@lfve/core';
-import { AssetRepo, JobRepo, MarkerRepo, TimelineRepo, TranscriptRepo } from '@lfve/db';
+import {
+  AssetRepo,
+  JobRepo,
+  MarkerRepo,
+  ProjectRepo,
+  TimelineRepo,
+  TranscriptRepo,
+} from '@lfve/db';
 import {
   buildAss,
   buildExportArgs,
@@ -22,10 +29,12 @@ import {
 import {
   DEFAULT_WHISPER_MODEL,
   generateChapters,
+  generateMetadata,
   scoreHighlights,
   segmentsToSubtitleClips,
   transcribeWav,
   type ChapterSegment,
+  type MetadataField,
 } from '@lfve/ai';
 import { PATHS, type DataPaths } from '../paths.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -60,6 +69,10 @@ export interface ChaptersRequest {
   maxChapters?: number;
 }
 
+export interface MetadataRequest {
+  fields?: MetadataField[];
+}
+
 @Injectable()
 export class JobsService {
   private readonly aborters = new Map<string, AbortController>();
@@ -71,6 +84,7 @@ export class JobsService {
     private readonly timelines: TimelineRepo,
     private readonly markers: MarkerRepo,
     private readonly transcripts: TranscriptRepo,
+    private readonly projectRepo: ProjectRepo,
     private readonly projects: ProjectsService,
     private readonly gateway: JobsGateway,
     @Inject(PATHS) private readonly paths: DataPaths,
@@ -112,6 +126,8 @@ export class JobsService {
         return this.startHighlights(old.projectId, payload as HighlightsRequest);
       case 'chapters':
         return this.startChapters(old.projectId, payload as ChaptersRequest);
+      case 'metadata':
+        return this.startMetadata(old.projectId, payload as MetadataRequest);
       default:
         throw new BadRequestException(`Job type ${old.type} cannot be retried`);
     }
@@ -284,6 +300,36 @@ export class JobsService {
       }));
       this.markers.deleteWhere(projectId, 'chapter');
       this.markers.insertMany(rows);
+    });
+  }
+
+  startMetadata(projectId: string, req: MetadataRequest): Job {
+    const project = this.projects.mustGet(projectId);
+    return this.enqueue(projectId, 'metadata', req, async (job) => {
+      const segments: ChapterSegment[] = this.transcripts
+        .listByProject(projectId)
+        .flatMap((t) => JSON.parse(t.segmentsJson) as ChapterSegment[]);
+      if (segments.length === 0) {
+        throw new Error('No transcript yet — transcribe an asset first');
+      }
+      this.update(job.id, { progress: 0.2 });
+      const metadata = await generateMetadata(segments, this.paths.modelsDir, {
+        fields: req.fields,
+      });
+
+      const settings = JSON.parse(project.settingsJson) as Record<string, unknown>;
+      const existing = (settings.metadata ?? {}) as Record<string, unknown>;
+      const fields = req.fields;
+      const merged = fields
+        ? {
+            ...existing,
+            ...Object.fromEntries(fields.map((f) => [f, metadata[f]])),
+            keywords: metadata.keywords,
+            source: metadata.source,
+            generatedAt: metadata.generatedAt,
+          }
+        : metadata;
+      this.projectRepo.setSettings(projectId, JSON.stringify({ ...settings, metadata: merged }));
     });
   }
 

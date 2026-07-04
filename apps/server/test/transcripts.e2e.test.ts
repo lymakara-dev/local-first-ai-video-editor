@@ -179,3 +179,69 @@ describe('chapters API', () => {
     expect(json.body).toHaveLength(2);
   }, 30000);
 });
+
+describe('metadata API', () => {
+  it('generates heuristic metadata from the transcript and merges manual edits', async () => {
+    const http = app.getHttpServer();
+    const proj = await request(http).post('/projects').send({ name: 'M' }).expect(201);
+    const projectId = proj.body.id as string;
+    const imported = await request(http)
+      .post(`/projects/${projectId}/assets`)
+      .send({ srcPath: fixtureWav })
+      .expect(201);
+    const assetId = imported.body.id as string;
+
+    // metadata without a transcript errors the job
+    const noTx = await request(http)
+      .post(`/projects/${projectId}/analyze/metadata`)
+      .send({})
+      .expect(201);
+    for (let i = 0; i < 100; i++) {
+      const j = await request(http).get(`/jobs/${noTx.body.jobId}`).expect(200);
+      if (j.body.status === 'error') {
+        expect(j.body.error).toContain('No transcript');
+        break;
+      }
+      if (j.body.status === 'done') throw new Error('expected error without transcript');
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    await request(http)
+      .patch(`/projects/${projectId}/transcript/${assetId}`)
+      .send({
+        segments: [
+          { startMs: 0, endMs: 5000, text: 'Today we build a rocket engine from scratch.' },
+          { startMs: 5000, endMs: 10000, text: 'The rocket engine burns clean fuel.' },
+        ],
+      })
+      .expect(200);
+
+    const started = await request(http)
+      .post(`/projects/${projectId}/analyze/metadata`)
+      .send({})
+      .expect(201);
+    for (let i = 0; i < 100; i++) {
+      const j = await request(http).get(`/jobs/${started.body.jobId}`).expect(200);
+      if (j.body.status === 'done') break;
+      if (j.body.status === 'error') throw new Error(j.body.error);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    const full = await request(http).get(`/projects/${projectId}/full`).expect(200);
+    const metadata = JSON.parse(full.body.project.settingsJson).metadata;
+    expect(metadata.source).toBe('heuristic'); // no LLM cached in test env
+    expect(metadata.title.toLowerCase()).toContain('rocket');
+    expect(metadata.hook).toBe('Today we build a rocket engine from scratch.');
+    expect(metadata.keywords).toContain('rocket');
+
+    // manual edit merges without clobbering
+    await request(http)
+      .patch(`/projects/${projectId}/metadata`)
+      .send({ title: 'My custom title' })
+      .expect(200);
+    const after = await request(http).get(`/projects/${projectId}/full`).expect(200);
+    const edited = JSON.parse(after.body.project.settingsJson).metadata;
+    expect(edited.title).toBe('My custom title');
+    expect(edited.hook).toBe('Today we build a rocket engine from scratch.');
+  }, 30000);
+});

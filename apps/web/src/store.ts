@@ -67,6 +67,8 @@ export interface EditorState {
   toggleShowHighlights(): void;
   analyzeChapters(opts?: { minChapterMs?: number; maxChapters?: number }): Promise<void>;
   addChapterAtPlayhead(): Promise<void>;
+  analyzeMetadata(fields?: api.MetadataField[]): Promise<void>;
+  saveMetadata(patch: Partial<Pick<api.ProjectMetadata, api.MetadataField>>): Promise<void>;
   loadTranscript(assetId: string): Promise<void>;
   editTranscriptSegment(assetId: string, index: number, text: string): Promise<void>;
   replaceInTranscript(assetId: string, find: string, replace: string): Promise<void>;
@@ -191,7 +193,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const { project } = get();
       if (!project) return;
       const full = await api.getFull(project.id);
-      set({ assets: full.assets, timeline: full.timeline });
+      set({ project: full.project, assets: full.assets, timeline: full.timeline });
     },
 
     applyCommand(label, fn) {
@@ -316,6 +318,28 @@ export const useEditor = create<EditorState>((set, get) => {
           label: 'New chapter',
         });
         set((s) => ({ markers: [...s.markers, marker] }));
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async analyzeMetadata(fields) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        await api.startMetadataAnalysis(project.id, fields ? { fields } : {});
+        get().toast('info', 'Metadata generation started');
+      } catch (err) {
+        get().toast('error', (err as Error).message);
+      }
+    },
+
+    async saveMetadata(patch) {
+      const { project } = get();
+      if (!project) return;
+      try {
+        const updated = await api.patchProjectMetadata(project.id, patch);
+        set({ project: updated });
       } catch (err) {
         get().toast('error', (err as Error).message);
       }
@@ -493,6 +517,9 @@ export const useEditor = create<EditorState>((set, get) => {
             chapters: 'Chapter generation',
           }[job.type];
           get().toast('success', `${label} complete`);
+        } else if (job.type === 'metadata') {
+          void get().refreshFull();
+          get().toast('success', 'Metadata generated');
         } else if (job.type === 'export') {
           get().toast('success', 'Export complete');
         } else {

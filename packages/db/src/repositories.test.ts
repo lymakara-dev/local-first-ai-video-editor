@@ -58,6 +58,12 @@ describe('ProjectRepo', () => {
     expect(projects.get(p.id)).toBeNull();
     expect(projects.list()).toEqual([]);
   });
+
+  it('setSettings persists settings_json', () => {
+    const p = projects.create('P');
+    projects.setSettings(p.id, '{"metadata":{"title":"T"}}');
+    expect(projects.get(p.id)?.settingsJson).toBe('{"metadata":{"title":"T"}}');
+  });
 });
 
 describe('TimelineRepo', () => {

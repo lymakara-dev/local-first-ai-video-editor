@@ -5,6 +5,14 @@ import { ProjectsService } from './projects.service.js';
 
 const NameBody = z.object({ name: z.string().min(1).max(200) });
 
+const MetadataBody = z.object({
+  title: z.string().optional(),
+  summary: z.string().optional(),
+  hook: z.string().optional(),
+  cta: z.string().optional(),
+  keywords: z.array(z.string()).optional(),
+});
+
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly service: ProjectsService) {}
@@ -36,5 +44,13 @@ export class ProjectsController {
   @Get(':id/full')
   full(@Param('id') id: string) {
     return this.service.full(id);
+  }
+
+  @Patch(':id/metadata')
+  patchMetadata(
+    @Param('id') id: string,
+    @Body(new ZodPipe(MetadataBody)) body: z.infer<typeof MetadataBody>,
+  ) {
+    return this.service.patchMetadata(id, body);
   }
 }

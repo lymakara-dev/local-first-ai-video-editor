@@ -4,3 +4,4 @@ export * from './model-manager.js';
 export * from './transcriber.js';
 export * from './highlights.js';
 export * from './chapters.js';
+export * from './metadata.js';

@@ -27,6 +27,10 @@ const ChaptersBody = z.object({
   maxChapters: z.number().int().positive().max(100).optional(),
 });
 
+const MetadataBody = z.object({
+  fields: z.array(z.enum(['title', 'summary', 'hook', 'cta'])).optional(),
+});
+
 @ApiTags('analysis')
 @Controller()
 export class AnalysisController {
@@ -69,6 +73,16 @@ export class AnalysisController {
     @Body(new ZodPipe(ChaptersBody)) body: z.infer<typeof ChaptersBody>,
   ) {
     const job = this.jobs.startChapters(projectId, body);
+    return { jobId: job.id };
+  }
+
+  @Post('projects/:id/analyze/metadata')
+  @ApiOperation({ summary: 'Generate title/summary/hook/CTA/keywords from the transcript' })
+  metadata(
+    @Param('id') projectId: string,
+    @Body(new ZodPipe(MetadataBody)) body: z.infer<typeof MetadataBody>,
+  ) {
+    const job = this.jobs.startMetadata(projectId, body);
     return { jobId: job.id };
   }
 }

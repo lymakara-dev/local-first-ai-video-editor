@@ -111,6 +111,12 @@ export class ProjectRepo {
     this.db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(Date.now(), id);
   }
 
+  setSettings(id: string, settingsJson: string): void {
+    this.db
+      .prepare('UPDATE projects SET settings_json = ?, updated_at = ? WHERE id = ?')
+      .run(settingsJson, Date.now(), id);
+  }
+
   delete(id: string): void {
     this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   }

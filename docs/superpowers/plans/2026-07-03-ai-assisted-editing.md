@@ -124,8 +124,13 @@ Job: rms + scene markers (F2, if any) + speech (subtitle clips projected into as
 
 **Steps:** 1. generateChapters TDD. 2. Job + endpoints + e2e (seed transcript via PATCH, no whisper). 3. UI panel (rename/delete/add-at-playhead) + ruler flags. 4. Docs + check + commit.
 
-## FEATURE 7 — AI Metadata Generator (task level)
-`@lfve/ai` metadata: keywords/tags via TF scoring over transcript; title/summary/hook/CTA via local flan-t5-small (transformers.js, cached like whisper) with heuristic fallback when model absent; `metadata` stored in `projects.settings_json` (no schema change); job 'metadata'; endpoints generate/regenerate; UI metadata panel with per-field regenerate + manual edit.
+## FEATURE 7 — AI Metadata Generator (detailed)
+
+**Files:** Create `packages/ai/src/metadata.ts` (+test), `packages/ai/src/metadata-worker.ts`, `apps/web/src/panels/MetadataPanel.tsx`. Modify: db ProjectRepo.setSettings (+test), jobs.service (startMetadata + retry), analysis.controller (`POST /analyze/metadata {fields?}`), projects.controller (`PATCH /projects/:id/metadata` manual edits), web api/store/App. Docs: `docs/features/ai-metadata.md`.
+
+**Decisions:** `extractKeywords(text, topN=10)` = TF scoring with a stopword list. `heuristicMetadata(segments, keywords)` builds title (leading sentence words + top keyword), summary (first + peak-keyword sentences), hook (first sentence), cta (template using top keywords). LLM path: `Xenova/flan-t5-small` text2text worker (mirrors whisper worker, cached in modelsDir); used **only when `ModelManager.isCached()`** — never auto-downloads during a job; try/catch falls back to heuristic. Result stored in `projects.settings_json` under `metadata` `{title, summary, hook, cta, keywords, source: llm|heuristic, generatedAt}` — no schema change. Per-field regenerate = job with `fields` filter merging into existing metadata.
+
+**Steps:** 1. keywords + heuristic TDD. 2. Worker + orchestrator. 3. setSettings + job + endpoints + e2e (heuristic path). 4. MetadataPanel (fields, chips, per-field regenerate, manual save). 5. Docs + check + commit.
 
 ---
 

@@ -170,5 +170,32 @@ export const transcriptExportUrl = (
   format: 'srt' | 'vtt' | 'txt',
 ) => `${BASE}/projects/${projectId}/transcript/${assetId}/export?format=${format}`;
 
+export type MetadataField = 'title' | 'summary' | 'hook' | 'cta';
+export interface ProjectMetadata {
+  title?: string;
+  summary?: string;
+  hook?: string;
+  cta?: string;
+  keywords?: string[];
+  source?: 'llm' | 'heuristic';
+  generatedAt?: number;
+}
+export const startMetadataAnalysis = (
+  projectId: string,
+  opts: { fields?: MetadataField[] } = {},
+) =>
+  req<{ jobId: string }>(`/projects/${projectId}/analyze/metadata`, {
+    method: 'POST',
+    body: JSON.stringify(opts),
+  });
+export const patchProjectMetadata = (
+  projectId: string,
+  patch: Partial<Pick<ProjectMetadata, MetadataField | 'keywords'>>,
+) =>
+  req<Project>(`/projects/${projectId}/metadata`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+
 export const mediaUrl = (assetId: string) => `${BASE}/media/${assetId}`;
 export const thumbnailUrl = (assetId: string) => `${BASE}/media/${assetId}/thumbnail`;
