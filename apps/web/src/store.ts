@@ -11,10 +11,13 @@ import type {
   Transcript,
 } from '@lfve/core';
 import {
+  POP_CAPTION_STYLE,
   assetRangesToTimelineRanges,
+  buildPopCaptionClips,
   keepOnlyRanges,
   parseLogoRegion,
   rippleDeleteRanges,
+  wordsToPopGroups,
 } from '@lfve/core';
 import type { ToastItem } from '@lfve/ui';
 import * as api from './api.js';
@@ -93,6 +96,7 @@ export interface EditorState {
   editTranscriptSegment(assetId: string, index: number, text: string): Promise<void>;
   replaceInTranscript(assetId: string, find: string, replace: string): Promise<void>;
   renameMarker(id: string, label: string): Promise<void>;
+  autoPopCaptions(assetId: string): void;
   splitSceneAtPlayhead(assetId: string): Promise<void>;
   toggleShowSilence(): void;
   proposeSilenceRemoval(assetId: string, paddingMs?: number): void;
@@ -481,6 +485,47 @@ export const useEditor = create<EditorState>((set, get) => {
       } catch (err) {
         get().toast('error', (err as Error).message);
       }
+    },
+
+    /** Rebuild the subtitle track as short pop-styled caption clips from the
+     *  asset's transcript words. One undo step. */
+    autoPopCaptions(assetId) {
+      const { transcripts, timeline } = get();
+      const transcript = transcripts[assetId];
+      if (!transcript) {
+        get().toast('error', 'No transcript — run CC (transcribe) on this asset first');
+        return;
+      }
+      const words = JSON.parse(transcript.wordsJson) as {
+        startMs: number;
+        endMs: number;
+        text: string;
+      }[];
+      if (words.length === 0) {
+        get().toast('error', 'No word timings in this transcript');
+        return;
+      }
+      const subTrack = timeline.tracks.find((t) => t.kind === 'subtitle');
+      if (!subTrack) {
+        get().toast('error', 'No subtitle track in this project');
+        return;
+      }
+      const groups = wordsToPopGroups(words);
+      const clips = buildPopCaptionClips(groups, subTrack.id, JSON.stringify(POP_CAPTION_STYLE));
+      if (clips.length === 0) {
+        get().toast('info', 'No captions could be generated from this transcript');
+        return;
+      }
+      const replaced = timeline.clips.filter((c) => c.trackId === subTrack.id).length;
+      get().applyCommand('Pop captions', (t) => ({
+        ...t,
+        clips: [...t.clips.filter((c) => c.trackId !== subTrack.id), ...clips],
+      }));
+      get().setSelection([]);
+      get().toast(
+        'success',
+        `Replaced ${replaced} caption${replaced === 1 ? '' : 's'} with ${clips.length} pop clips — Ctrl+Z to revert`,
+      );
     },
 
     /** Manual scene split: add a boundary at the playhead's position inside this asset. */
