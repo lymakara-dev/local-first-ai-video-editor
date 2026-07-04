@@ -8,6 +8,8 @@ you use a feature that needs it — after that it is fully offline.
 Built as an Electron + React + NestJS monorepo with on-device inference via
 ONNX Runtime / transformers.js and rendering via ffmpeg.
 
+![LFVE editor — timeline, scene detection, chapters, highlights and preview](docs/assets/editor.png)
+
 ---
 
 ## Features
@@ -21,6 +23,11 @@ ONNX Runtime / transformers.js and rendering via ffmpeg.
 - **Preview player** with styled, animated subtitle overlay
 - **Export to MP4** (H.264/AAC) with captions burned in, live progress over
   WebSocket, cancellable and retryable like every other job
+- **Social presets**: YouTube 16:9, TikTok 9:16, Facebook 1:1 at 720p / 1080p /
+  **4K**, with Fill (center-crop) or Fit (letterbox) framing and a custom save
+  location (native Save-As dialog in Electron)
+
+![Export dialog — platform, quality and framing presets](docs/assets/export-dialog.png)
 
 ### AI toolkit
 
