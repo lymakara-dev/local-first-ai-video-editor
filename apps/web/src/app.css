@@ -607,3 +607,28 @@ body,
   font-size: var(--text-xs);
   color: var(--text-2);
 }
+.logo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.logo-list__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-list__name {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.logo-list__delete {
+  border: none;
+  background: none;
+  color: var(--text-2);
+  font-size: 16px;
+  cursor: pointer;
+}
+.logo-list__delete:hover {
+  color: #ff5c6c;
+}
