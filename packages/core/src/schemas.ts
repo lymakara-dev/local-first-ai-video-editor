@@ -107,6 +107,26 @@ export function parseCaptionStyle(styleJson: string | null | undefined): Caption
   }
 }
 
+/** A rectangle to clean off source footage, normalized 0–1 to the source frame. */
+export const LogoRegionSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0).max(1),
+  h: z.number().min(0).max(1),
+  method: z.enum(['delogo', 'blur']).default('delogo'),
+});
+export type LogoRegion = z.infer<typeof LogoRegionSchema>;
+
+/** Parse a logo marker's dataJson region; null when malformed. */
+export function parseLogoRegion(dataJson: string | null | undefined): LogoRegion | null {
+  if (!dataJson) return null;
+  try {
+    return LogoRegionSchema.parse(JSON.parse(dataJson));
+  } catch {
+    return null;
+  }
+}
+
 export const TimelineSchema = z.object({
   tracks: z.array(TrackSchema),
   clips: z.array(ClipSchema),
@@ -125,7 +145,7 @@ export const ExportSettingsSchema = z.object({
 });
 export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
 
-export const MarkerKindSchema = z.enum(['silence', 'scene', 'highlight', 'chapter']);
+export const MarkerKindSchema = z.enum(['silence', 'scene', 'highlight', 'chapter', 'logo']);
 export type MarkerKind = z.infer<typeof MarkerKindSchema>;
 
 /**
