@@ -1,5 +1,6 @@
-import type { Asset, Clip, ExportSettings, Timeline } from '@lfve/core';
+import type { Asset, Clip, ExportSettings, LogoRegion, Timeline } from '@lfve/core';
 import { timelineDurationMs } from '@lfve/core';
+import { logoFilters } from './delogo.js';
 
 function sec(ms: number): string {
   return (ms / 1000).toFixed(3);
@@ -19,6 +20,7 @@ export function buildExportArgs(
   assets: Map<string, Asset>,
   s: ExportSettings,
   srtPath: string | null,
+  logoRegions?: Map<string, LogoRegion[]>,
 ): string[] {
   const totalMs = timelineDurationMs(t);
   if (totalMs <= 0) throw new Error('Cannot export an empty timeline');
@@ -70,11 +72,22 @@ export function buildExportArgs(
           `crop=${s.width}:${s.height}`
         : `scale=${s.width}:${s.height}:force_original_aspect_ratio=decrease,` +
           `pad=${s.width}:${s.height}:(ow-iw)/2:(oh-ih)/2`;
-    filters.push(
+    const trimChain =
       `[${inputIndex.get(c.assetId!)}:v]` +
-        `trim=start=${sec(c.inMs)}:duration=${sec(c.durationMs)},setpts=PTS-STARTPTS,` +
-        `${frame},fps=${s.fps},format=yuv420p[${label}]`,
-    );
+      `trim=start=${sec(c.inMs)}:duration=${sec(c.durationMs)},setpts=PTS-STARTPTS`;
+    const frameChain = `${frame},fps=${s.fps},format=yuv420p[${label}]`;
+    const a = assets.get(c.assetId!)!;
+    const regions = logoRegions?.get(c.assetId!) ?? [];
+    if (regions.length > 0 && a.width && a.height) {
+      // Clean logo regions on source pixels: after trim, before scaling.
+      const trimLabel = `${label}t`;
+      filters.push(`${trimChain}[${trimLabel}]`);
+      const logo = logoFilters(trimLabel, regions, a.width, a.height, `${label}l`);
+      filters.push(...logo.filters);
+      filters.push(`[${logo.outLabel}]${frameChain}`);
+    } else {
+      filters.push(`${trimChain},${frameChain}`);
+    }
     vLabels.push(label);
     cursor = c.startMs + c.durationMs;
   }

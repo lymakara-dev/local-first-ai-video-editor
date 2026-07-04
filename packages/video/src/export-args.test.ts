@@ -121,6 +121,57 @@ describe('buildExportArgs', () => {
     const args = buildExportArgs(t, new Map([['A', asset('A')]]), settings, "/tmp/it's.srt");
     expect(graphOf(args)).toContain("subtitles=filename='/tmp/it\\'s.srt'[vout]");
   });
+
+  it('injects delogo filters after trim and before scaling', () => {
+    const t: Timeline = {
+      tracks: [track('v1', 'video'), track('a1', 'audio')],
+      clips: [clip('c1', 'v1', 'A', 0, 2000)],
+    };
+    const regions = new Map([
+      ['A', [{ x: 0.8, y: 0.05, w: 0.1, h: 0.1, method: 'delogo' as const }]],
+    ]);
+    const args = buildExportArgs(t, new Map([['A', asset('A')]]), settings, null, regions);
+    const g = graphOf(args);
+    expect(g).toContain('delogo=x=1536:y=54:w=192:h=108');
+    expect(g.indexOf('trim=')).toBeLessThan(g.indexOf('delogo='));
+    expect(g.indexOf('delogo=')).toBeLessThan(g.indexOf('scale='));
+    expect(g).toContain('concat=n=1:v=1:a=0[vout]');
+  });
+
+  it('applies regions to every clip of the marked asset but not others', () => {
+    const t: Timeline = {
+      tracks: [track('v1', 'video'), track('a1', 'audio')],
+      clips: [clip('c1', 'v1', 'A', 0, 1000), clip('c2', 'v1', 'B', 1000, 1000)],
+    };
+    const regions = new Map([
+      ['A', [{ x: 0.8, y: 0.05, w: 0.1, h: 0.1, method: 'delogo' as const }]],
+    ]);
+    const args = buildExportArgs(
+      t,
+      new Map([
+        ['A', asset('A')],
+        ['B', asset('B')],
+      ]),
+      settings,
+      null,
+      regions,
+    );
+    const g = graphOf(args);
+    expect(g.match(/delogo=/g)).toHaveLength(1);
+  });
+
+  it('skips logo filters for assets without probed dimensions', () => {
+    const t: Timeline = {
+      tracks: [track('v1', 'video'), track('a1', 'audio')],
+      clips: [clip('c1', 'v1', 'A', 0, 1000)],
+    };
+    const a = { ...asset('A'), width: null, height: null };
+    const regions = new Map([
+      ['A', [{ x: 0.8, y: 0.05, w: 0.1, h: 0.1, method: 'delogo' as const }]],
+    ]);
+    const args = buildExportArgs(t, new Map([['A', a]]), settings, null, regions);
+    expect(graphOf(args)).not.toContain('delogo=');
+  });
 });
 
 describe('parseProgressLine', () => {
