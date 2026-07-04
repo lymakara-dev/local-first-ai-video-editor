@@ -8,3 +8,4 @@ export * from './silence.js';
 export * from './scenes.js';
 export * from './rms.js';
 export * from './ass.js';
+export * from './delogo.js';
