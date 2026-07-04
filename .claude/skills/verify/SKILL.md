@@ -44,6 +44,14 @@ curl -s -X PATCH $S/projects/$PID/transcript/$AID -H 'Content-Type: application/
 Open `http://localhost:5173` with chrome-devtools MCP. Snapshots give uid handles
 for clicks/fills. Gotchas:
 
+- **The default tab may be the user's live session.** chrome-devtools MCP can
+  attach to the user's own Chrome — navigating, resizing, or clicking in an
+  existing LFVE tab fights with them in real time (verified the hard way:
+  closed the user's export dialog mid-edit). ALWAYS drive a fresh page created
+  with `new_page` + `isolatedContext: "verify"` (own window, cookies, and
+  localStorage — also gives clean persistence tests), and `close_page` it when
+  done. Never reuse page 1.
+
 - **Toasts vanish after 5s** and `wait_for` races them. To assert a toast fired,
   use `evaluate_script` with a `MutationObserver` on `.ui-toasts`, click the
   button inside the script, sleep ~4s, and return the captured texts.
