@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CaptionStyle, Clip } from '@lfve/core';
 import { parseCaptionStyle, timelineDurationMs } from '@lfve/core';
 import { mediaUrl, type TranscriptSegmentDto } from '../api.js';
 import { useEditor } from '../store.js';
+import { LogoOverlay } from './LogoOverlay.js';
 
 /** Inline styles for the caption overlay derived from a CaptionStyle. */
 function captionCss(s: CaptionStyle): React.CSSProperties {
@@ -75,6 +76,8 @@ export function PreviewPlayer() {
   const timeline = useEditor((s) => s.timeline);
   const playheadMs = useEditor((s) => s.playheadMs);
   const playing = useEditor((s) => s.playing);
+  const assets = useEditor((s) => s.assets);
+  const [markLogo, setMarkLogo] = useState(false);
 
   const videoTrack = timeline.tracks.find((t) => t.kind === 'video');
   const activeClip = useMemo(() => {
@@ -89,6 +92,9 @@ export function PreviewPlayer() {
       ) ?? null
     );
   }, [timeline, videoTrack, playheadMs]);
+
+  const activeAsset = activeClip ? (assets.find((a) => a.id === activeClip.assetId) ?? null) : null;
+  const canMarkLogo = !!activeAsset?.width && !!activeAsset?.height;
 
   const subtitleClip = useMemo(() => {
     const subIds = new Set(
@@ -159,9 +165,30 @@ export function PreviewPlayer() {
   return (
     <div className="preview">
       <div className="preview__stage">
-        <video ref={videoRef} className="preview__video" muted={false} playsInline />
+        <div className="preview__frame">
+          <video ref={videoRef} className="preview__video" muted={false} playsInline />
+          {activeAsset && (
+            <LogoOverlay
+              assetId={activeAsset.id}
+              marking={markLogo && canMarkLogo}
+              onDone={() => setMarkLogo(false)}
+            />
+          )}
+        </div>
         {!activeClip && <div className="preview__empty">No clip at playhead</div>}
         {subtitleClip && <CaptionOverlay clip={subtitleClip} playheadMs={playheadMs} />}
+        <button
+          className={`preview__markbtn ${markLogo ? 'preview__markbtn--active' : ''}`}
+          disabled={!canMarkLogo}
+          title={
+            canMarkLogo
+              ? 'Drag a box over a logo/watermark to remove it on export'
+              : 'Move the playhead over a video clip with known dimensions'
+          }
+          onClick={() => setMarkLogo((v) => !v)}
+        >
+          Mark logo
+        </button>
       </div>
     </div>
   );
