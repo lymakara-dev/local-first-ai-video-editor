@@ -17,6 +17,7 @@ export function TranscriptPanel() {
   const loadTranscript = useEditor((s) => s.loadTranscript);
   const editTranscriptSegment = useEditor((s) => s.editTranscriptSegment);
   const replaceInTranscript = useEditor((s) => s.replaceInTranscript);
+  const autoPopCaptions = useEditor((s) => s.autoPopCaptions);
   const setPlayhead = useEditor((s) => s.setPlayhead);
   const toast = useEditor((s) => s.toast);
 
@@ -90,6 +91,15 @@ export function TranscriptPanel() {
           <div className="library__empty">
             No transcript — run CC (transcribe) on this asset first
           </div>
+        )}
+        {transcript && words.length > 0 && (
+          <Button
+            variant="ghost"
+            onClick={() => selected && autoPopCaptions(selected.id)}
+            title="Rebuild the subtitle track as short, pop-animated caption groups"
+          >
+            ✨ Pop captions
+          </Button>
         )}
         {transcript && (
           <form
