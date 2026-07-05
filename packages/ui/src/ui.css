@@ -307,3 +307,22 @@ body {
   font-size: var(--text-xs);
   color: var(--text-2);
 }
+
+/* Tooltip */
+.ui-tooltip-trigger {
+  display: inline-flex;
+}
+.ui-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
