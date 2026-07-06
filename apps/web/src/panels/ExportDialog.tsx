@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, Field, Input, ProgressBar, Segmented } from '@lfve/ui';
+import { Button, Dialog, Field, HelpPopover, Input, ProgressBar, Segmented } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
 import { useEditor } from '../store.js';
 import {
   exportDimensions,
@@ -43,6 +44,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     <Dialog
       open={open}
       title="Export video"
+      titleActions={<HelpPopover guide={featureHelp.export.guide} />}
       onClose={onClose}
       actions={
         <>

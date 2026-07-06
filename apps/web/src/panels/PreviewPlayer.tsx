@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CaptionStyle, Clip } from '@lfve/core';
 import { parseCaptionStyle, timelineDurationMs } from '@lfve/core';
+import { HelpPopover, Tooltip } from '@lfve/ui';
 import { mediaUrl, type TranscriptSegmentDto } from '../api.js';
+import { controlTips, featureHelp } from '../help-content.js';
 import { useEditor } from '../store.js';
 import { LogoOverlay } from './LogoOverlay.js';
 
@@ -165,6 +167,10 @@ export function PreviewPlayer() {
   return (
     <div className="preview">
       <div className="preview__stage">
+        <div className="preview__help">
+          <HelpPopover guide={featureHelp.preview.guide} />
+          <HelpPopover guide={featureHelp.logo.guide} />
+        </div>
         <div className="preview__frame">
           <video ref={videoRef} className="preview__video" muted={false} playsInline />
           {activeAsset && (
@@ -177,18 +183,15 @@ export function PreviewPlayer() {
         </div>
         {!activeClip && <div className="preview__empty">No clip at playhead</div>}
         {subtitleClip && <CaptionOverlay clip={subtitleClip} playheadMs={playheadMs} />}
-        <button
-          className={`preview__markbtn ${markLogo ? 'preview__markbtn--active' : ''}`}
-          disabled={!canMarkLogo}
-          title={
-            canMarkLogo
-              ? 'Drag a box over a logo/watermark to remove it on export'
-              : 'Move the playhead over a video clip with known dimensions'
-          }
-          onClick={() => setMarkLogo((v) => !v)}
-        >
-          Mark logo
-        </button>
+        <Tooltip content={controlTips.markLogo} placement="left">
+          <button
+            className={`preview__markbtn ${markLogo ? 'preview__markbtn--active' : ''}`}
+            disabled={!canMarkLogo}
+            onClick={() => setMarkLogo((v) => !v)}
+          >
+            Mark logo
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

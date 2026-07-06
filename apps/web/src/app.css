@@ -632,3 +632,12 @@ body,
 .logo-list__delete:hover {
   color: #ff5c6c;
 }
+
+.preview__help {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  z-index: 2;
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Asset } from '@lfve/core';
-import { Button, Dialog, Field, Input, ProgressBar, Slider } from '@lfve/ui';
+import { Button, Dialog, Field, HelpPopover, Input, ProgressBar, Slider } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
 import { useEditor } from '../store.js';
 
 export function SilenceDialog({ asset, onClose }: { asset: Asset; onClose: () => void }) {
@@ -28,6 +29,7 @@ export function SilenceDialog({ asset, onClose }: { asset: Asset; onClose: () =>
     <Dialog
       open
       title={`Detect silence — ${asset.srcPath.split('/').pop()}`}
+      titleActions={<HelpPopover guide={featureHelp.silence.guide} />}
       onClose={onClose}
       actions={
         <>
