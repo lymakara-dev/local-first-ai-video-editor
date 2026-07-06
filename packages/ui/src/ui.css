@@ -326,3 +326,49 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   pointer-events: none;
 }
+
+/* Help popover */
+.ui-help-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-weight: 700;
+  line-height: 1;
+}
+.ui-help-card {
+  position: fixed;
+  z-index: 1001;
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+}
+.ui-help-card__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.ui-help-card__label {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.ui-help-card__steps,
+.ui-help-card__scenarios {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ui-help-card__note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  opacity: 0.8;
+  font-style: italic;
+}
