@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Asset } from '@lfve/core';
-import { Button, Input, Panel } from '@lfve/ui';
+import { Button, HelpPopover, Input, Panel, Tooltip } from '@lfve/ui';
 import { thumbnailUrl } from '../api.js';
+import { controlTips, featureHelp } from '../help-content.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 import { SilenceDialog } from './SilenceDialog.js';
 
@@ -35,11 +36,14 @@ export function MediaLibrary() {
       {...collapse}
       title="Media"
       actions={
-        window.lfve ? (
-          <Button variant="ghost" onClick={() => void onImport()}>
-            + Import
-          </Button>
-        ) : undefined
+        <>
+          {window.lfve && (
+            <Button variant="ghost" onClick={() => void onImport()}>
+              + Import
+            </Button>
+          )}
+          <HelpPopover guide={featureHelp.media.guide} />
+        </>
       }
     >
       {!window.lfve && (
@@ -88,21 +92,20 @@ export function MediaLibrary() {
                 {a.width ? ` · ${a.width}×${a.height}` : ''}
               </div>
             </div>
-            <Button
-              variant="ghost"
-              disabled={!!activeTranscribe}
-              onClick={() => void transcribe(a.id)}
-              title="Generate subtitles with on-device Whisper"
-            >
-              CC
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => setSilenceAsset(a)}
-              title="Detect silent ranges in this asset"
-            >
-              🔇
-            </Button>
+            <Tooltip content={controlTips.cc}>
+              <Button
+                variant="ghost"
+                disabled={!!activeTranscribe}
+                onClick={() => void transcribe(a.id)}
+              >
+                CC
+              </Button>
+            </Tooltip>
+            <Tooltip content={controlTips.detectSilence}>
+              <Button variant="ghost" onClick={() => setSilenceAsset(a)}>
+                🔇
+              </Button>
+            </Tooltip>
           </div>
         ))}
         {activeTranscribe && (

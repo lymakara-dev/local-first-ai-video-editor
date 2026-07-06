@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Marker } from '@lfve/core';
-import { Button, IconButton, Input, Panel, Select } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
+import { Button, HelpPopover, IconButton, Input, Panel, Select } from '@lfve/ui';
 import { markerThumbnailUrl } from '../api.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 
@@ -61,13 +62,16 @@ export function ScenesPanel() {
       {...collapse}
       title="Scenes"
       actions={
-        <Button
-          variant="ghost"
-          disabled={!selected || running}
-          onClick={() => selected && void analyzeScenes(selected.id)}
-        >
-          {running ? 'Detecting…' : boundaries.length ? 'Re-detect' : 'Detect'}
-        </Button>
+        <>
+          <Button
+            variant="ghost"
+            disabled={!selected || running}
+            onClick={() => selected && void analyzeScenes(selected.id)}
+          >
+            {running ? 'Detecting…' : boundaries.length ? 'Re-detect' : 'Detect'}
+          </Button>
+          <HelpPopover guide={featureHelp.scenes.guide} />
+        </>
       }
     >
       <div className="scenes">

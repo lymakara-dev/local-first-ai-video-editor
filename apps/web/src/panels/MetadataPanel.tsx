@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, IconButton, Input, Panel } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
+import { Button, HelpPopover, IconButton, Input, Panel } from '@lfve/ui';
 import type { MetadataField, ProjectMetadata } from '../api.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 
@@ -49,9 +50,12 @@ export function MetadataPanel() {
       {...collapse}
       title="Metadata"
       actions={
-        <Button variant="ghost" disabled={running} onClick={() => void analyzeMetadata()}>
-          {running ? 'Generating…' : metadata ? 'Regenerate all' : 'Generate'}
-        </Button>
+        <>
+          <Button variant="ghost" disabled={running} onClick={() => void analyzeMetadata()}>
+            {running ? 'Generating…' : metadata ? 'Regenerate all' : 'Generate'}
+          </Button>
+          <HelpPopover guide={featureHelp.metadata.guide} />
+        </>
       }
     >
       {!metadata ? (

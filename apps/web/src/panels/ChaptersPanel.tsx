@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, IconButton, Input, Panel } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
+import { Button, HelpPopover, IconButton, Input, Panel } from '@lfve/ui';
 import { chaptersExportUrl } from '../api.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 
@@ -50,6 +51,7 @@ export function ChaptersPanel() {
           <Button variant="ghost" disabled={running} onClick={() => void analyzeChapters()}>
             {running ? 'Generating…' : chapters.length ? 'Regenerate' : 'Generate'}
           </Button>
+          <HelpPopover guide={featureHelp.chapters.guide} />
         </>
       }
     >

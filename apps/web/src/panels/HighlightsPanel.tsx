@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Marker } from '@lfve/core';
-import { Button, Panel, Select } from '@lfve/ui';
+import { featureHelp } from '../help-content.js';
+import { Button, HelpPopover, Panel, Select } from '@lfve/ui';
 import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
@@ -51,13 +52,16 @@ export function HighlightsPanel() {
       {...collapse}
       title="Highlights"
       actions={
-        <Button
-          variant="ghost"
-          disabled={!selected || running}
-          onClick={() => selected && void analyzeHighlights(selected.id)}
-        >
-          {running ? 'Scoring…' : highlights.length ? 'Re-score' : 'Detect'}
-        </Button>
+        <>
+          <Button
+            variant="ghost"
+            disabled={!selected || running}
+            onClick={() => selected && void analyzeHighlights(selected.id)}
+          >
+            {running ? 'Scoring…' : highlights.length ? 'Re-score' : 'Detect'}
+          </Button>
+          <HelpPopover guide={featureHelp.highlights.guide} />
+        </>
       }
     >
       <div className="scenes">
