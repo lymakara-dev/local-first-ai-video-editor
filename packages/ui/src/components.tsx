@@ -132,12 +132,14 @@ export function Panel({
 export function Dialog({
   open,
   title,
+  titleActions,
   children,
   actions,
   onClose,
 }: {
   open: boolean;
   title: string;
+  titleActions?: ReactNode;
   children: ReactNode;
   actions: ReactNode;
   onClose: () => void;
@@ -151,7 +153,10 @@ export function Dialog({
   }, [open]);
   return (
     <dialog ref={ref} className="ui-dialog" onClose={onClose}>
-      <h2 className="ui-dialog__title">{title}</h2>
+      <div className="ui-dialog__titlerow">
+        <h2 className="ui-dialog__title">{title}</h2>
+        {titleActions}
+      </div>
       <div className="ui-dialog__body">{children}</div>
       <div className="ui-dialog__actions">{actions}</div>
     </dialog>

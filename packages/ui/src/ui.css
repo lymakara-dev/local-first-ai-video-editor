@@ -372,3 +372,8 @@ body {
   opacity: 0.8;
   font-style: italic;
 }
+.ui-dialog__titlerow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
