@@ -40,6 +40,8 @@ export function HelpPopover({ guide }: { guide: HelpGuide }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Don't let Escape also cancel an enclosing native <dialog>.
+        e.preventDefault();
         setPos(null);
         btnRef.current?.focus();
       }
@@ -67,6 +69,8 @@ export function HelpPopover({ guide }: { guide: HelpGuide }) {
       </button>
       {open &&
         createPortal(
+          // Inside a modal <dialog> the card must stay in the top layer, so
+          // portal into the dialog itself rather than document.body.
           <div
             ref={cardRef}
             id={id}
@@ -93,7 +97,7 @@ export function HelpPopover({ guide }: { guide: HelpGuide }) {
             </ul>
             {guide.note && <p className="ui-help-card__note">{guide.note}</p>}
           </div>,
-          document.body,
+          btnRef.current?.closest('dialog') ?? document.body,
         )}
     </>
   );
