@@ -21,6 +21,8 @@ ONNX Runtime / transformers.js and rendering via ffmpeg.
 - **Multi-track timeline** rendered on canvas: move, trim, split, ripple delete,
   snapping, zoom, and full undo/redo across every edit
 - **Preview player** with styled, animated subtitle overlay
+- **In-app guidance** — hover any control for a tip, and open the “?” on any
+  panel for a step-by-step guide with real usage scenarios
 - **Auto pop captions** — one click turns a transcript into short, punchy
   word-group captions with a smooth spring "pop" that renders in the export
 - **Logo / watermark removal** — drag boxes over burned-in logos in the preview;
