@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Input, Panel, Select } from '@lfve/ui';
+import { Button, HelpPopover, Input, Panel, Select, Tooltip } from '@lfve/ui';
 import { transcriptExportUrl, type TranscriptSegmentDto } from '../api.js';
+import { controlTips, featureHelp } from '../help-content.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 
 function fmtMs(ms: number): string {
@@ -61,9 +62,9 @@ export function TranscriptPanel() {
       {...collapse}
       title="Transcript"
       actions={
-        transcript ? (
-          <>
-            {(['srt', 'vtt', 'txt'] as const).map((f) => (
+        <>
+          {transcript &&
+            (['srt', 'vtt', 'txt'] as const).map((f) => (
               <a
                 key={f}
                 className="transcript__export"
@@ -73,8 +74,8 @@ export function TranscriptPanel() {
                 {f}
               </a>
             ))}
-          </>
-        ) : undefined
+          <HelpPopover guide={featureHelp.transcript.guide} />
+        </>
       }
     >
       <div className="transcript">
@@ -93,13 +94,14 @@ export function TranscriptPanel() {
           </div>
         )}
         {transcript && words.length > 0 && (
-          <Button
-            variant="ghost"
-            onClick={() => selected && autoPopCaptions(selected.id)}
-            title="Rebuild the subtitle track as short, pop-animated caption groups"
-          >
-            ✨ Pop captions
-          </Button>
+          <Tooltip content={controlTips.popCaptions}>
+            <Button
+              variant="ghost"
+              onClick={() => selected && autoPopCaptions(selected.id)}
+            >
+              ✨ Pop captions
+            </Button>
+          </Tooltip>
         )}
         {transcript && (
           <form

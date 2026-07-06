@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Field, Input, Panel } from '@lfve/ui';
+import { Field, HelpPopover, Input, Panel } from '@lfve/ui';
 import type { LogoRegion } from '@lfve/core';
 import { parseLogoRegion } from '@lfve/core';
+import { featureHelp } from '../help-content.js';
 import { useEditor, usePanelCollapse } from '../store.js';
 import { CaptionEditor } from './CaptionEditor.js';
 
@@ -20,7 +21,7 @@ export function Inspector() {
 
   if (!clip) {
     return (
-      <Panel title="Inspector" {...collapse}>
+      <Panel title="Inspector" actions={<HelpPopover guide={featureHelp.captions.guide} />} {...collapse}>
         <div className="inspector__empty">Select a clip to edit its properties</div>
       </Panel>
     );
@@ -57,7 +58,7 @@ export function Inspector() {
   }
 
   return (
-    <Panel title="Inspector" {...collapse}>
+    <Panel title="Inspector" actions={<HelpPopover guide={featureHelp.captions.guide} />} {...collapse}>
       <div className="inspector">
         {numField('Start (ms)', clip.startMs, (v) => patchClip({ startMs: v }))}
         {numField('Duration (ms)', clip.durationMs, (v) => patchClip({ durationMs: Math.max(50, v) }), 50)}
