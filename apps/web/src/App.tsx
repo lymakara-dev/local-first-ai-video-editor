@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteClip, splitClip } from '@lfve/core';
-import { Button, IconButton, Toasts } from '@lfve/ui';
+import { Button, IconButton, Toasts, Tooltip } from '@lfve/ui';
+import { controlTips } from './help-content.js';
 import { useEditor } from './store.js';
 import { connectJobs } from './ws.js';
 import { ProjectPicker } from './panels/ProjectPicker.js';
@@ -130,48 +131,66 @@ function Editor() {
           <span className="toolbar__project">{project.name}</span>
         </div>
         <div className="toolbar__group">
-          <IconButton label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-            ↩
-          </IconButton>
-          <IconButton label="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
-            ↪
-          </IconButton>
-          <IconButton label="Toggle snapping" active={snap} onClick={toggleSnap}>
-            🧲
-          </IconButton>
-          <IconButton
-            label="Toggle silence overlays"
-            active={showSilence}
-            onClick={toggleShowSilence}
-          >
-            🔇
-          </IconButton>
-          <IconButton
-            label="Toggle highlight overlays"
-            active={showHighlights}
-            onClick={toggleShowHighlights}
-          >
-            ⭐
-          </IconButton>
-          <IconButton
-            label={playing ? 'Pause (Space)' : 'Play (Space)'}
-            onClick={() => setPlaying(!playing)}
-          >
-            {playing ? '⏸' : '▶'}
-          </IconButton>
+          <Tooltip content={controlTips.undo} placement="bottom">
+            <IconButton label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+              ↩
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.redo} placement="bottom">
+            <IconButton label="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>
+              ↪
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.snapping} placement="bottom">
+            <IconButton label="Toggle snapping" active={snap} onClick={toggleSnap}>
+              🧲
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.silenceOverlays} placement="bottom">
+            <IconButton
+              label="Toggle silence overlays"
+              active={showSilence}
+              onClick={toggleShowSilence}
+            >
+              🔇
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.highlightOverlays} placement="bottom">
+            <IconButton
+              label="Toggle highlight overlays"
+              active={showHighlights}
+              onClick={toggleShowHighlights}
+            >
+              ⭐
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.play} placement="bottom">
+            <IconButton
+              label={playing ? 'Pause (Space)' : 'Play (Space)'}
+              onClick={() => setPlaying(!playing)}
+            >
+              {playing ? '⏸' : '▶'}
+            </IconButton>
+          </Tooltip>
           <span className="toolbar__time">{fmtTime(playheadMs)}</span>
         </div>
         <div className="toolbar__group">
           <span className="toolbar__hint">S split · Del delete · Ctrl+wheel zoom</span>
-          <IconButton label="Toggle left panels" active={leftVisible} onClick={toggleLeft}>
-            ◧
-          </IconButton>
-          <IconButton label="Toggle right panels" active={rightVisible} onClick={toggleRight}>
-            ◨
-          </IconButton>
-          <Button variant="primary" onClick={() => setExportOpen(true)}>
-            Export
-          </Button>
+          <Tooltip content={controlTips.toggleLeft} placement="bottom">
+            <IconButton label="Toggle left panels" active={leftVisible} onClick={toggleLeft}>
+              ◧
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.toggleRight} placement="bottom">
+            <IconButton label="Toggle right panels" active={rightVisible} onClick={toggleRight}>
+              ◨
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={controlTips.export} placement="bottom">
+            <Button variant="primary" onClick={() => setExportOpen(true)}>
+              Export
+            </Button>
+          </Tooltip>
         </div>
       </header>
 
